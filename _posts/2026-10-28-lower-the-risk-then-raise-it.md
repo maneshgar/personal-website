@@ -2,7 +2,6 @@
 title: "Lower the Risk, Then Raise It!"
 tags: [finance]
 image: /images/journal/risk-basket-thumb.jpg
-highlight: true
 description: "My favourite investing strategy for beginners and long-term investors: simplify with an index, then add the performance back with leverage."
 ---
 
