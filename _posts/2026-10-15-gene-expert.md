@@ -1,6 +1,6 @@
 ---
 title: "GeneExpert"
-tags: [projects, ai]
+tags: [projects, ai, bioinformatics]
 highlight: true
 description: "A foundation model for bulk RNA-Seq gene expression data. More to come once it's published."
 image: /images/journal/geneexpert.png
