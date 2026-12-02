@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>S&amp;P 500 Rank Tracker · Behnam Maneshgar</title>
-<!-- source-sha256: 1523ea9c96bc8a6f02cb2fc6f0d83790c3fa709ac8495a9657513df90bd93524 -->
+<!-- source-sha256: 6046cb7fad7b092b165abc80bbee118f6de5e940548effcd64050e40b6763466 -->
 <link rel="canonical" href="https://maneshgar.com/journal/sp500-rank-tracker/">
 <meta name="description" content="Every S&amp;P 500 company ranked by market value at the start and end of each year and quarter since 2010, with the biggest climbers and a strategy simulator.">
 <meta property="og:type" content="website">
@@ -135,6 +135,7 @@ select {
 .btn, .step button { height: 34px; min-height: 0; }
 .seg button { height: 32px; min-height: 0; }
 .field { align-content: end; }
+.seg button:disabled { color: var(--ink-2); opacity: .55; cursor: not-allowed; }
 .strats { display: grid; gap: 10px; }
 .fbar { display: inline-flex; align-items: center; gap: 6px; justify-content: flex-end; min-width: 64px; }
 .fbar i { display: inline-block; height: 6px; border-radius: 3px; background: var(--accent); opacity: .75; }
@@ -1639,9 +1640,12 @@ function init() {
   $("margin").addEventListener("input", (e) => { const v = parseInt(e.target.value, 10); if (v > 0) { state.margin = v; render(); } });
   $("sector").addEventListener("change", (e) => { state.sector = e.target.value; render(); });
   let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(render, 120); });
-  $("uni-seg").innerHTML = Object.entries(DATA.universes).map(([u, x]) => `<button type="button" data-u="${u}" aria-pressed="${u === state.uni}">${esc(x.label)}</button>`).join("");
+  // every known index is listed; one without data yet is shown disabled with how to add it
+  const KNOWN = { sp500: "S&P 500", russell3000: "Russell 3000" };
+  $("uni-seg").innerHTML = Object.entries(KNOWN).map(([u, l]) => DATA.universes[u]
+    ? `<button type="button" data-u="${u}" aria-pressed="${u === state.uni}">${esc(l)}</button>`
+    : `<button type="button" data-u="${u}" aria-pressed="false" disabled title="No data yet. Run: python -m kompass run --universe ${u}">${esc(l)}</button>`).join("");
   for (const b of $("uni-seg").children) b.addEventListener("click", () => setUniverse(b.dataset.u));
-  $("uni-field").hidden = Object.keys(DATA.universes).length < 2;
   $("group").addEventListener("change", (e) => { state.group = e.target.value; render(); });
   if (DATA.universes.russell3000) $("first-year-r").textContent = Object.values(DATA.universes.russell3000.modes)[0].periods[0].start.slice(0, 4);
   else $("subtitle").innerHTML = $("subtitle").innerHTML.replace(/ or the Russell 3000 \(since <span[^>]*>\d+<\/span>\)/, "");
