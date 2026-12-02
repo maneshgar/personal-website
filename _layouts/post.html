@@ -98,7 +98,7 @@ layout: journal
 	"datePublished": "{{ page.date | date_to_xmlschema }}",
 	"dateModified": "{{ page.updated | default: page.date | date_to_xmlschema }}",
 	"url": "{{ page.url | absolute_url }}",
-	"image": "{{ page.cover | default: page.image | default: '/images/journal-share-card.jpg' | absolute_url }}",
+	"image": "{{ page.share_image | default: page.cover | default: page.image | default: '/images/journal-share-card.jpg' | absolute_url }}",
 	"keywords": {% capture kw %}{% for t in page.tags %}{{ site.journal_tags[t] | default: t }}{% unless forloop.last %}, {% endunless %}{% endfor %}{% endcapture %}{{ kw | jsonify }},
 	"author": { "@type": "Person", "name": "{{ site.author }}", "url": "{{ '/' | absolute_url }}" }
 }

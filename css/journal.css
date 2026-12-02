@@ -721,6 +721,13 @@ header .hero-card-cover.is-icon.is-finance {
 }
 .is-icon.is-finance svg { width: 70%; height: 70%; filter: none; }
 
+/* Kompass tile: teal to deep navy, white compass */
+.is-icon.is-kompass { background: linear-gradient(135deg, #1CC8C4 0%, #1B7FA3 50%, #24406B 100%); }
+header .hero-card-cover.is-icon.is-kompass {
+   background: linear-gradient(135deg, rgba(28, 200, 196, .85) 0%, rgba(27, 127, 163, .85) 50%, rgba(36, 64, 107, .85) 100%);
+}
+.is-icon.is-kompass svg { width: 62%; height: 62%; }
+
 /* image captions */
 .w-body p.w-caption { text-align: center !important; font-size: 13px !important; line-height: 1.6 !important; color: #8A949A !important; margin: -12px auto 26px; max-width: 60%; }
 html.theme-dark .w-body p.w-caption { color: #8D99A1 !important; }
@@ -735,7 +742,9 @@ html.theme-dark .w-body p.w-caption { color: #8D99A1 !important; }
 .is-icon.is-finance,
 header .hero-card-cover.is-icon,
 header .hero-card-cover.is-icon.is-project,
-header .hero-card-cover.is-icon.is-finance { box-shadow: none !important; }
+header .hero-card-cover.is-icon.is-finance,
+.is-icon.is-kompass,
+header .hero-card-cover.is-icon.is-kompass { box-shadow: none !important; }
 
 /* 404 page */
 .w-notfound { text-align: center; padding: 40px 0 60px; }

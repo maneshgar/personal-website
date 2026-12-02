@@ -73,3 +73,9 @@ bundle exec jekyll serve --drafts
 ```
 
 then open http://localhost:4000. (Needs Ruby and the `github-pages` gem.)
+
+## Custom card icons
+
+Instead of `image:`, a post can use `icon: name` to show `_includes/name-icon.svg` on a
+coloured tile (style it with `.is-icon.is-name` in `css/journal.css`). Add
+`share_image: /images/journal/...jpg` for the picture shown in link previews.

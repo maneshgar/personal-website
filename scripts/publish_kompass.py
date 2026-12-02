@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""Publish the S&P 500 Rank Tracker report to maneshgar.com.
+"""Publish Kompass to maneshgar.com when a new commit lands on its main branch.
 
-Copies ~/Codes/snp_tracker/output/report.html to journal/sp500-rank-tracker/index.html,
-adds the site's menu bar, day/dark sync and analytics to the copy (the source is never
-changed), then commits and pushes that one file if the report changed.
+Kompass lives in ~/Codes/snp_tracker (a git repo; output/ is not committed). When the
+main branch gets a new commit, this copies output/report.html to journal/kompass/index.html,
+adds the site's menu bar, day/dark sync and analytics to the copy, then commits and pushes
+that one file if the report changed. It only reads from the Kompass project: it never
+writes there or runs its code.
 
-Run by hand:   python3 scripts/publish_sp500.py            (publish now)
-               python3 scripts/publish_sp500.py --no-push  (update the local copy only)
-Run by the background job (see scripts/com.maneshgar.sp500-publish.plist) with --wait,
-which first waits until the report has stopped changing.
+Run by hand:   python3 scripts/publish_kompass.py            (publish if main has a new commit)
+               python3 scripts/publish_kompass.py --force    (publish the current report now)
+               python3 scripts/publish_kompass.py --no-push  (update the local copy only)
+The background job (scripts/com.maneshgar.kompass-publish.plist) runs it with --wait
+whenever Kompass's git history changes.
 """
 import argparse
 import datetime
@@ -23,18 +26,21 @@ import time
 from pathlib import Path
 
 SITE = Path(__file__).resolve().parent.parent
-SRC = Path.home() / "Codes/snp_tracker/output/report.html"
-DEST = SITE / "journal/sp500-rank-tracker/index.html"
-URL = "https://maneshgar.com/journal/sp500-rank-tracker/"
-DESCRIPTION = ("Every S&P 500 company ranked by market value at the start and end of each year "
-               "and quarter since 2010, with the biggest climbers and a strategy simulator.")
-SHARE_IMAGE = "https://maneshgar.com/images/journal/sp500-rank-tracker.jpg"
+REPO = Path.home() / "Codes/snp_tracker"
+BRANCH = "main"
+SRC = REPO / "output/report.html"
+DEST = SITE / "journal/kompass/index.html"
+URL = "https://maneshgar.com/journal/kompass/"
+DESCRIPTION = ("Decision support for stock picking: S&P 500 and Russell 3000 companies ranked by "
+               "market value, scored and backtested.")
+SHARE_IMAGE = "https://maneshgar.com/images/journal/kompass.jpg"
 
 HEAD = """<!-- source-sha256: {sha} -->
+<!-- source-commit: {commit} -->
 <link rel="canonical" href="{url}">
 <meta name="description" content="{desc}">
 <meta property="og:type" content="website">
-<meta property="og:title" content="S&amp;P 500 Rank Tracker">
+<meta property="og:title" content="{title}">
 <meta property="og:description" content="{desc}">
 <meta property="og:url" content="{url}">
 <meta property="og:image" content="{image}">
@@ -112,7 +118,7 @@ def log(msg):
 
 
 def notify(msg):
-    subprocess.run(["osascript", "-e", f'display notification "{msg}" with title "S&P 500 tracker"'],
+    subprocess.run(["osascript", "-e", f'display notification "{msg}" with title "Kompass"'],
                    check=False, capture_output=True)
 
 
@@ -128,10 +134,12 @@ def wait_until_stable(path, quiet=20, limit=900):
         time.sleep(quiet)
 
 
-def build(src_text, sha):
-    head = (HEAD.replace("{sha}", sha).replace("{url}", URL)
-            .replace("{desc}", html.escape(DESCRIPTION)).replace("{image}", SHARE_IMAGE))
-    title = "<title>S&amp;P 500 Rank Tracker · Behnam Maneshgar</title>"
+def build(src_text, sha, commit):
+    m = re.search(r"<title>(.*?)</title>", src_text, flags=re.S)
+    name = (m.group(1).strip() if m else "") or "Kompass"
+    head = (HEAD.replace("{sha}", sha).replace("{commit}", commit).replace("{url}", URL)
+            .replace("{title}", name).replace("{desc}", html.escape(DESCRIPTION)).replace("{image}", SHARE_IMAGE))
+    title = f"<title>{name} · Behnam Maneshgar</title>"
     out, n = re.subn(r"<title>.*?</title>", lambda m: title + "\n" + head, src_text, count=1, flags=re.S)
     if not n:
         out, n = re.subn(r"</head>", lambda m: title + "\n" + head + "</head>", src_text, count=1)
@@ -142,6 +150,13 @@ def build(src_text, sha):
     return out
 
 
+def head_commit():
+    """The latest commit on Kompass's main branch (read-only)."""
+    r = subprocess.run(["git", "-C", str(REPO), "rev-parse", "--verify", "-q", f"refs/heads/{BRANCH}"],
+                       capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else ""
+
+
 def git(*args):
     return subprocess.run(["git", "-C", str(SITE), *args], capture_output=True, text=True)
 
@@ -150,9 +165,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--wait", action="store_true", help="wait until the report stops changing")
     ap.add_argument("--no-push", action="store_true", help="update the local copy only")
+    ap.add_argument("--force", action="store_true", help="publish even if main has no new commit")
     a = ap.parse_args()
 
-    lock = open(SITE / ".git/sp500-publish.lock", "w")
+    lock = open(SITE / ".git/kompass-publish.lock", "w")
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
@@ -162,32 +178,37 @@ def main():
     if not SRC.exists():
         log(f"no report at {SRC}")
         return
+    commit = head_commit()
+    current = DEST.read_text(encoding="utf-8", errors="ignore")[:20000] if DEST.exists() else ""
+    if not a.force and commit and f"source-commit: {commit}" in current:
+        log(f"no new commit on {BRANCH}; nothing to publish")
+        return
     if a.wait:
         wait_until_stable(SRC)
 
     src = SRC.read_text(encoding="utf-8")
     sha = hashlib.sha256(src.encode()).hexdigest()
-    if DEST.exists() and f"source-sha256: {sha}" in DEST.read_text(encoding="utf-8", errors="ignore")[:20000]:
-        log("report unchanged; nothing to publish")
+    if f"source-sha256: {sha}" in current:
+        log(f"new commit {commit[:7]} but the report is unchanged; nothing to publish")
         return
 
     DEST.parent.mkdir(parents=True, exist_ok=True)
-    DEST.write_text(build(src, sha), encoding="utf-8")
-    log(f"updated {DEST.relative_to(SITE)} ({len(src) // 1024} KB)")
+    DEST.write_text(build(src, sha, commit), encoding="utf-8")
+    log(f"updated {DEST.relative_to(SITE)} from commit {commit[:7]} ({len(src) // 1024} KB)")
     if a.no_push:
         return
 
     rel = str(DEST.relative_to(SITE))
     git("add", rel)
-    r = git("commit", "-m", f"S&P 500 tracker: update {datetime.date.today():%Y-%m-%d}", "--", rel)
+    r = git("commit", "-m", f"Kompass: update from {commit[:7]} ({datetime.date.today():%Y-%m-%d})", "--", rel)
     if r.returncode != 0:
         log("commit failed: " + (r.stdout + r.stderr).strip())
-        notify("Could not commit the update. See ~/Library/Logs/sp500-publish.log")
+        notify("Could not commit the update. See ~/Library/Logs/kompass-publish.log")
         return
     r = git("push", "origin", "HEAD")
     if r.returncode != 0:
         log("push failed: " + r.stderr.strip())
-        notify("Could not push the update. See ~/Library/Logs/sp500-publish.log")
+        notify("Could not push the update. See ~/Library/Logs/kompass-publish.log")
         return
     log("pushed; live on maneshgar.com in about a minute")
     notify("Published to maneshgar.com")

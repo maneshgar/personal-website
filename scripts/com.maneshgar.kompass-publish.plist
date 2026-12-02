@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Publishes Kompass to maneshgar.com when ~/Codes/snp_tracker gets a new commit on main.
+     It watches the repo's git history only (read-only) and never writes to the project.
+     Install: cp scripts/com.maneshgar.kompass-publish.plist ~/Library/LaunchAgents/ &&
+              launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.maneshgar.kompass-publish.plist
+     Stop:    launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.maneshgar.kompass-publish.plist
+     Log:     ~/Library/Logs/kompass-publish.log -->
+<plist version="1.0"><dict>
+  <key>Label</key><string>com.maneshgar.kompass-publish</string>
+  <key>ProgramArguments</key><array>
+    <string>/opt/anaconda3/bin/python3</string>
+    <string>/Users/behnammaneshgar/Personal Website/scripts/publish_kompass.py</string>
+    <string>--wait</string>
+  </array>
+  <key>WatchPaths</key><array>
+    <string>/Users/behnammaneshgar/Codes/snp_tracker/.git/logs/HEAD</string>
+    <string>/Users/behnammaneshgar/Codes/snp_tracker/.git/refs/heads/main</string>
+  </array>
+  <key>ThrottleInterval</key><integer>30</integer>
+  <key>EnvironmentVariables</key><dict>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/bin:/bin</string>
+    <key>GIT_SSH_COMMAND</key><string>ssh -o BatchMode=yes</string>
+  </dict>
+  <key>StandardOutPath</key><string>/Users/behnammaneshgar/Library/Logs/kompass-publish.log</string>
+  <key>StandardErrorPath</key><string>/Users/behnammaneshgar/Library/Logs/kompass-publish.log</string>
+</dict></plist>
