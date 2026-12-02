@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>S&amp;P 500 Rank Tracker · Behnam Maneshgar</title>
-<!-- source-sha256: 68f7aaba0c8e7be1449fe1611f35bfcb367b1c87c915a2c23efe996f12280dd8 -->
+<!-- source-sha256: 2f48dc4174044b649ea8e73d95969d0c05d8703fe3f29b04a02363e46929e9e2 -->
 <link rel="canonical" href="https://maneshgar.com/journal/sp500-rank-tracker/">
 <meta name="description" content="Every S&amp;P 500 company ranked by market value at the start and end of each year and quarter since 2010, with the biggest climbers and a strategy simulator.">
 <meta property="og:type" content="website">
@@ -135,6 +135,20 @@ select {
 .seg button { height: 32px; min-height: 0; }
 .field { align-content: end; }
 .strats { display: grid; gap: 10px; }
+.fbar { display: inline-flex; align-items: center; gap: 6px; justify-content: flex-end; min-width: 64px; }
+.fbar i { display: inline-block; height: 6px; border-radius: 3px; background: var(--accent); opacity: .75; }
+.fbar.na { color: var(--ink-2); }
+.score { font-weight: 700; font-size: 14px; }
+#az-tbl th[data-sort] { cursor: pointer; }
+#az-tbl th[data-sort]:hover { color: var(--accent); }
+tr.az-row { cursor: pointer; }
+tr.az-row.hit > td { background: color-mix(in srgb, var(--select) 12%, transparent); }
+.az-detail { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px 24px; padding: 6px 0 10px 24px; font-size: 12px; }
+.az-detail h4 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); }
+.az-detail div.m { display: flex; justify-content: space-between; gap: 12px; }
+.az-detail div.m span:last-child { font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.wt { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
+.wt input { width: 64px; }
 tr.hold-row { cursor: pointer; }
 .caret { display: inline-block; width: 18px; font-size: 10px; color: var(--ink-2); vertical-align: 1px; }
 tr.lot-row > td { padding: 4px 8px 12px 24px; background: color-mix(in srgb, var(--accent) 4%, transparent); white-space: normal; }
@@ -251,13 +265,15 @@ details ul { margin: 8px 0 0; padding-left: 18px; color: var(--ink-2); max-heigh
     <p class="sub" id="subtitle">Every company in the S&amp;P 500 (since <span id="first-year">2010</span>) or the Russell 3000 (since <span id="first-year-r">2020</span>) ranked by market value (share price × shares outstanding) at the start and end of each year and quarter.</p>
     <ul class="sub intro">
       <li><b>Ticker Finder</b> lists the companies that climbed the ranking: the biggest jumps within one period, or the ones that held or improved their rank several periods in a row.</li>
-      <li><b>Strategy simulator</b> tests buying a fund or those climbers on a regular schedule, with dividends reinvested.</li>
+      <li><b>Analyzer</b> scores every stock in the index on momentum, rank trend, growth, value, quality and risk, compared with the rest of the index, on any past date.</li>
+      <li><b>Strategy simulator</b> tests buying a fund, the climbers or the top-scoring stocks on a regular schedule, with dividends reinvested and optional sell rules.</li>
     </ul>
     <p class="disclaimer" role="note"><b>Vibe-coded tool.</b> This page was built with an AI coding assistant, and no human has verified its data, calculations or results. Treat every number as unchecked.</p>
   </header>
 
   <nav class="tabs" role="group" aria-label="Tool">
     <button id="cat-finder" type="button" aria-pressed="true">Ticker Finder</button>
+    <button id="an-analyze" type="button" aria-pressed="false">Analyzer</button>
     <button id="an-sim" type="button" aria-pressed="false">Strategy simulator</button>
   </nav>
   <nav class="subtabs" id="finder-tabs" role="group" aria-label="Ticker Finder analysis">
@@ -324,6 +340,27 @@ details ul { margin: 8px 0 0; padding-left: 18px; color: var(--ink-2); max-heigh
     <section class="panel" aria-labelledby="tbl-title">
       <div class="panel-head"><h2 id="tbl-title">Climbers</h2><p>Click a row to see its rank history below.</p></div>
       <div class="table-wrap"><table id="tbl"></table></div>
+    </section>
+  </div>
+
+  <div id="az-view" hidden style="display:grid;gap:16px">
+    <section class="panel controls" aria-label="Analyzer filters">
+      <div class="field"><span>Index</span><div class="seg" role="group" aria-label="Index" id="az-uni"></div></div>
+      <label class="field" id="az-grp-field" hidden><span>Russell group</span><select id="az-grp">
+        <option value="">1000 + 2000</option><option value="1000">Russell 1000</option><option value="2000">Russell 2000</option></select></label>
+      <label class="field"><span>As of</span><select id="az-date"></select></label>
+      <label class="field"><span>Sector</span><select id="az-sector"></select></label>
+      <label class="field"><span>Show top</span><input id="az-top" type="number" min="5" max="3000" step="5" value="50"></label>
+      <label class="field"><span>Find ticker</span><input id="az-find" type="text" placeholder="e.g. NVDA" autocomplete="off" spellcheck="false" style="width:110px"></label>
+    </section>
+    <section class="panel" aria-labelledby="azw-title">
+      <div class="panel-head"><h2 id="azw-title">Factor weights</h2><p>0 turns a factor off. The score is the weighted average of the factor scores.</p></div>
+      <div class="controls" id="az-weights"></div>
+    </section>
+    <section class="panel" aria-labelledby="az-title">
+      <div class="panel-head"><h2 id="az-title">Scores</h2><p id="az-sub"></p></div>
+      <div class="table-wrap" style="max-height:none"><table id="az-tbl"></table></div>
+      <p class="note">Each number is a percentile against the other stocks in the chosen index on that date: 100 is the best, 50 the middle. Prices are known up to that day; a company's annual results count from 90 days after its fiscal year ends. A high score says a stock looked strong on these measures then. It does not predict returns, and this is not investment advice. Test it in the simulator with the "Analyzer score" strategy.</p>
     </section>
   </div>
 
@@ -806,6 +843,208 @@ function drawLists() {
   $("excl").innerHTML = [...seen].map(([t, w]) => `<li><b>${esc(t)}</b>: ${esc(w)}</li>`).join("");
 }
 
+/* ---------- analyzer ---------- */
+const FACTORS = [
+  { key: "mom", label: "Momentum", help: "Price trend: return over the last 12 months excluding the latest month, over 6 months, and price against its 10-month average." },
+  { key: "rank", label: "Rank trend", help: "Market-value rank: places gained over the last year, and how many quarters in a row the rank held or improved." },
+  { key: "growth", label: "Growth", help: "Revenue growth in the latest reported fiscal year." },
+  { key: "value", label: "Value", help: "Cheapness: earnings and sales per dollar of market value (the inverse of P/E and P/S)." },
+  { key: "quality", label: "Quality", help: "Net profit margin in the latest reported fiscal year." },
+  { key: "risk", label: "Low risk", help: "Calm price: low volatility and a small worst drop over the last 12 months." },
+];
+// metric key, factor, label, formatter; every metric is "higher is better"
+const METRICS = [
+  ["r12", "mom", "12-month return (skipping the last month)", (v) => pct(v)],
+  ["r6", "mom", "6-month return", (v) => pct(v)],
+  ["ma", "mom", "Price vs 10-month average", (v) => pct(v)],
+  ["rg", "rank", "Rank places gained over the last year", (v) => `${v > 0 ? "+" : ""}${Math.round(v)}`],
+  ["st", "rank", "Quarters in a row holding or improving rank", (v) => `${v}`],
+  ["gr", "growth", "Revenue growth, latest fiscal year", (v) => pct(v)],
+  ["ey", "value", "Earnings yield (1 / P/E)", (v) => `${(v * 100).toFixed(1)}%${v > 0 ? ` (P/E ${(1 / v).toFixed(1)})` : ""}`],
+  ["sy", "value", "Sales yield (1 / P/S)", (v) => `${(v * 100).toFixed(1)}% (P/S ${(1 / v).toFixed(2)})`],
+  ["mg", "quality", "Net profit margin", (v) => pct(v)],
+  ["vol", "risk", "Volatility, annualised (lower is better)", (v) => `${(-v * 100).toFixed(0)}%`],
+  ["dd", "risk", "Worst drop in 12 months", (v) => pct(v)],
+];
+const az = { uni: "sp500", grp: "", i: null, sector: "", top: 50, find: "", w: Object.fromEntries(FACTORS.map((f) => [f.key, 1])), sort: ["score", -1], open: new Set() };
+const _dateIdx = new Map();
+const monthIdx = (d) => { if (!_dateIdx.size) DATA.monthly.dates.forEach((x, k) => _dateIdx.set(x, k)); return _dateIdx.get(d); };
+
+// Per index: for each boundary date, Map ticker -> [rank, $bn]; and quarter streaks per period.
+const _azU = {};
+function azUni(uni) {
+  if (_azU[uni]) return _azU[uni];
+  const ms = DATA.universes[uni].modes, md = ms.quarter || ms.year;
+  const at = md.dates.map(() => new Map());
+  for (const [t, h] of Object.entries(md.history)) for (const [k, r, mc] of h) if (r != null) at[k].set(t, [r, mc]);
+  // only boundaries that are also monthly price dates (first trading day of a quarter), to scale market value
+  const usable = md.dates.map((d, k) => (monthIdx(d) != null && at[k].size ? k : -1)).filter((k) => k >= 0);
+  const grpAt = new Map();   // period start date -> Map ticker -> Russell group
+  for (const p of md.periods) grpAt.set(p.start, new Map(p.rows.map((r) => [r[0], r[7] || ""])));
+  const runs = streakRuns({ uni, source: ms.quarter ? "quarter" : "year" }, 1);
+  return (_azU[uni] = { md, at, usable, grpAt, runs });
+}
+function fundAt(t, date) {
+  // latest two fiscal years published by this date (results count from 90 days after year end)
+  const f = (DATA.fund || {})[t];
+  if (!f) return [null, null];
+  const cut = new Date(Date.parse(date) - 90 * 864e5).toISOString().slice(0, 10);
+  const ok = f.filter((x) => x[0] <= cut);
+  return [ok[ok.length - 1] || null, ok[ok.length - 2] || null];
+}
+function metricsFor(t, i, mcBn, U, k, date) {
+  const P = DATA.monthly.prices[t];
+  if (!P || !(P[i] > 0)) return null;
+  const at = (j) => (j >= 0 && P[j] > 0 ? P[j] : null);
+  const m = {};
+  if (at(i - 1) && at(i - 12)) m.r12 = at(i - 1) / at(i - 12) - 1;
+  if (at(i - 6)) m.r6 = P[i] / at(i - 6) - 1;
+  let sum = 0, n = 0; for (let j = i - 9; j <= i; j++) if (at(j)) { sum += P[j]; n++; }
+  if (n === 10) m.ma = P[i] / (sum / 10) - 1;
+  const rets = []; let peak = 0, dd = 0;
+  for (let j = i - 12; j <= i; j++) {
+    if (!at(j)) continue;
+    if (at(j - 1) && j > i - 12) rets.push(P[j] / P[j - 1] - 1);
+    peak = Math.max(peak, P[j]); dd = Math.min(dd, P[j] / peak - 1);
+  }
+  if (rets.length >= 10) {
+    const mu = rets.reduce((a, b) => a + b, 0) / rets.length;
+    m.vol = -Math.sqrt(rets.reduce((a, b) => a + (b - mu) ** 2, 0) / (rets.length - 1)) * Math.sqrt(12);
+    m.dd = dd;
+  }
+  // rank change against the boundary about a year earlier
+  const now = U.at[k].get(t), yearAgo = Date.parse(U.md.dates[k]) - 365 * 864e5;
+  let k0 = -1; for (let q = 0; q < k; q++) if (Date.parse(U.md.dates[q]) <= yearAgo + 20 * 864e5) k0 = q;
+  const then = k0 >= 0 ? U.at[k0].get(t) : null;
+  if (now && then) m.rg = then[0] - now[0];
+  const pi = lastClosedPeriod(U.md, date.slice(0, 10) + "~");   // periods that ended on or before this date
+  m.st = pi >= 0 ? (U.runs[pi].get(t)?.k || 0) : 0;
+  const [f0, f1] = fundAt(t, date), mc = mcBn * 1000;   // $M
+  if (f0) {
+    const [, rev, ni] = f0;
+    if (rev > 0 && f1 && f1[1] > 0) m.gr = rev / f1[1] - 1;
+    if (ni != null && mc > 0) m.ey = ni / mc;
+    if (rev > 0 && mc > 0) m.sy = rev / mc;
+    if (rev > 0 && ni != null) m.mg = ni / rev;
+    m.fy = f0[0];
+  }
+  return m;
+}
+// Score every member of an index on month i. Cached by index, group, month and weights.
+const _azCache = new Map();
+function scoreAll(uni, grp, i, w = az.w) {
+  const key = `${uni}|${grp}|${i}|${FACTORS.map((f) => w[f.key]).join(",")}`;
+  if (_azCache.has(key)) return _azCache.get(key);
+  const U = azUni(uni), date = DATA.monthly.dates[i];
+  // the latest usable boundary on or before this date
+  let k = -1; for (const q of U.usable) if (U.md.dates[q] <= date) k = q;
+  if (k < 0) { _azCache.set(key, []); return []; }
+  const bi = monthIdx(U.md.dates[k]);
+  let grpMap = null; if (grp) for (const [d, g] of U.grpAt) if (d <= date) grpMap = g;
+  const rows = [];
+  for (const [t, [rank, mc]] of U.at[k]) {
+    if (grp && (grpMap?.get(t) || "") !== grp) continue;
+    const P = DATA.monthly.prices[t];
+    if (!P || !(P[i] > 0) || !(P[bi] > 0)) continue;
+    const mcNow = mc * P[i] / P[bi];
+    const m = metricsFor(t, i, mcNow, U, k, date);
+    if (m) rows.push({ t, rank, mc: mcNow, m });
+  }
+  // percentile of each metric within the index (100 = best)
+  for (const [mk] of METRICS) {
+    const have = rows.filter((r) => r.m[mk] != null).sort((a, b) => a.m[mk] - b.m[mk]);
+    const n = have.length;
+    have.forEach((r, j) => { (r.p = r.p || {})[mk] = n > 1 ? (100 * j) / (n - 1) : 50; });
+  }
+  const wsum = (fs) => fs.reduce((a, f) => a + w[f], 0);
+  for (const r of rows) {
+    r.p = r.p || {}; r.f = {};
+    for (const f of FACTORS) {
+      const ps = METRICS.filter(([mk, fk]) => fk === f.key && r.p[mk] != null).map(([mk]) => r.p[mk]);
+      r.f[f.key] = ps.length ? ps.reduce((a, b) => a + b, 0) / ps.length : null;
+    }
+    const on = FACTORS.map((f) => f.key).filter((f) => w[f] > 0 && r.f[f] != null);
+    r.score = on.length && wsum(on) > 0 ? on.reduce((a, f) => a + w[f] * r.f[f], 0) / wsum(on) : null;
+    r.cover = on.length;
+  }
+  const out = rows.filter((r) => r.score != null).sort((a, b) => b.score - a.score);
+  out.forEach((r, j) => { r.pos = j + 1; });
+  if (_azCache.size > 400) _azCache.clear();
+  _azCache.set(key, out);
+  return out;
+}
+
+function initAnalyzer() {
+  if (!DATA.monthly) return;
+  $("az-uni").innerHTML = Object.entries(DATA.universes).map(([u, x]) => `<button type="button" data-u="${u}" aria-pressed="${u === az.uni}">${esc(x.label)}</button>`).join("");
+  for (const b of $("az-uni").children) b.addEventListener("click", () => {
+    az.uni = b.dataset.u; if (az.uni === "sp500") az.grp = "";
+    for (const c of $("az-uni").children) c.setAttribute("aria-pressed", c.dataset.u === az.uni);
+    $("az-grp-field").hidden = az.uni === "sp500"; $("az-grp").value = az.grp; fillAzSectors(); drawAnalyzer();
+  });
+  $("az-grp").addEventListener("change", (e) => { az.grp = e.target.value; drawAnalyzer(); });
+  const dates = DATA.monthly.dates;
+  az.i = dates.length - 1;
+  $("az-date").innerHTML = dates.map((d, k) => [d, k]).reverse().map(([d, k]) => `<option value="${k}">${k === dates.length - 1 ? `${d} (latest)` : d}</option>`).join("");
+  $("az-date").addEventListener("change", (e) => { az.i = +e.target.value; drawAnalyzer(); });
+  $("az-sector").addEventListener("change", (e) => { az.sector = e.target.value; drawAnalyzer(); });
+  $("az-top").addEventListener("change", (e) => { az.top = Math.max(5, parseInt(e.target.value, 10) || 50); drawAnalyzer(); });
+  $("az-find").addEventListener("input", (e) => { az.find = e.target.value.trim().toUpperCase().replace(".", "-"); drawAnalyzer(); });
+  $("az-weights").innerHTML = FACTORS.map((f) => `<label class="wt" title="${esc(f.help)}">${f.label}<input type="number" min="0" max="5" step="1" value="${az.w[f.key]}" data-w="${f.key}"></label>`).join("");
+  $("az-weights").querySelectorAll("[data-w]").forEach((inp) => inp.addEventListener("change", () => {
+    az.w[inp.dataset.w] = Math.min(5, Math.max(0, parseInt(inp.value, 10) || 0)); inp.value = az.w[inp.dataset.w]; drawAnalyzer();
+  }));
+  fillAzSectors();
+}
+function fillAzSectors() {
+  const s = new Set(); for (const m of Object.values(DATA.universes[az.uni].modes)) for (const p of m.periods) for (const r of p.rows) s.add(sector(r[0]));
+  if (az.sector && !s.has(az.sector)) az.sector = "";
+  $("az-sector").innerHTML = `<option value="">All sectors</option>` + [...s].filter((x) => x !== "Unknown").sort().map((x) => `<option>${esc(x)}</option>`).join("");
+  $("az-sector").value = az.sector;
+}
+function drawAnalyzer() {
+  const all = scoreAll(az.uni, az.grp, az.i);
+  const date = DATA.monthly.dates[az.i];
+  let rows = az.sector ? all.filter((r) => sector(r.t) === az.sector) : all;
+  const [sk, sd] = az.sort;
+  const val = (r) => sk === "score" ? r.score : sk === "pos" ? -r.pos : sk === "mc" ? r.mc : sk === "t" ? r.t : r.f[sk] ?? -1;
+  rows = rows.slice().sort((a, b) => (val(a) < val(b) ? -1 : val(a) > val(b) ? 1 : 0) * sd);
+  let shown = rows.slice(0, az.top);
+  const hit = az.find ? rows.find((r) => r.t === az.find) : null;
+  if (hit && !shown.includes(hit)) shown = shown.concat([hit]);
+  $("az-title").textContent = `Scores on ${date}`;
+  $("az-sub").textContent = all.length
+    ? `${all.length} stocks scored in the ${az.grp ? `Russell ${az.grp}` : DATA.universes[az.uni].label}${az.sector ? `, ${rows.length} in ${az.sector}` : ""}. Click a row for details, a column title to sort.${az.find && !hit ? ` ${az.find} is not in this list.` : ""}`
+    : `No data for the ${DATA.universes[az.uni].label} on this date.`;
+  const fcell = (v) => v == null ? `<td class="n"><span class="fbar na">–</span></td>` : `<td class="n"><span class="fbar"><i style="width:${Math.max(2, v * 0.4).toFixed(0)}px"></i>${Math.round(v)}</span></td>`;
+  const th = (k, l, cls = "n") => `<th class="${cls}" data-sort="${k}"${az.sort[0] === k ? ` aria-sort="${az.sort[1] < 0 ? "descending" : "ascending"}"` : ""}>${l}${az.sort[0] === k ? (az.sort[1] < 0 ? " ▼" : " ▲") : ""}</th>`;
+  const ncol = 6 + FACTORS.length;
+  $("az-tbl").innerHTML = `<thead><tr>${th("pos", "#")}${th("t", "Company", "")}<th>Sector</th>${th("mc", "Market value")}${th("score", "Score")}${FACTORS.map((f) => th(f.key, `<span title="${esc(f.help)}">${f.label}</span>`)).join("")}<th></th></tr></thead><tbody>` +
+    (shown.length ? shown.map((r) => {
+      const open = az.open.has(r.t);
+      return `<tr class="az-row${r === hit ? " hit" : ""}" data-t="${esc(r.t)}" tabindex="0" aria-expanded="${open}">
+        <td class="n">${r.pos}</td><td><span class="caret" aria-hidden="true">${open ? "▼" : "▶"}</span><span class="co">${esc(name(r.t))}</span><span class="tk">${esc(r.t)}</span></td>
+        <td>${esc(sector(r.t))}</td><td class="n">${fmtB(r.mc)}</td><td class="n"><span class="score">${Math.round(r.score)}</span></td>
+        ${FACTORS.map((f) => fcell(r.f[f.key])).join("")}<td>${r.cover < FACTORS.filter((f) => az.w[f.key] > 0).length ? '<span class="pill" title="Some factors had no data and were left out of the score">partial</span>' : ""}</td></tr>` +
+        (open ? `<tr class="lot-row"><td colspan="${ncol}">${azDetail(r, date)}</td></tr>` : "");
+    }).join("") : `<tr><td colspan="${ncol}" class="empty">Nothing to score.</td></tr>`) + "</tbody>";
+  $("az-tbl").querySelectorAll("th[data-sort]").forEach((h) => h.addEventListener("click", () => {
+    const k = h.dataset.sort; az.sort = az.sort[0] === k ? [k, -az.sort[1]] : [k, k === "t" || k === "pos" ? 1 : -1]; drawAnalyzer();
+  }));
+  $("az-tbl").querySelectorAll("tr.az-row").forEach((tr) => {
+    const toggle = () => { const t = tr.dataset.t; az.open.has(t) ? az.open.delete(t) : az.open.add(t); drawAnalyzer(); };
+    tr.addEventListener("click", toggle);
+    tr.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } });
+  });
+}
+function azDetail(r, date) {
+  const f = (DATA.fund || {})[r.t];
+  const fy = r.m.fy ? `Fiscal year ending ${r.m.fy}${f ? (() => { const x = f.find((y) => y[0] === r.m.fy); return x ? `: revenue ${x[1] != null ? fmtB(x[1] / 1000) : "–"}, net income ${x[2] != null ? fmtB(x[2] / 1000) : "–"}` : ""; })() : ""}` : "No annual results published yet on this date";
+  return `<div class="az-detail">` + FACTORS.map((fa) => `<div><h4>${fa.label} ${r.f[fa.key] == null ? "–" : Math.round(r.f[fa.key])}</h4>` +
+    METRICS.filter(([, fk]) => fk === fa.key).map(([mk, , lbl, fmt]) => `<div class="m"><span>${lbl}</span><span>${r.m[mk] == null ? "no data" : `${fmt(r.m[mk])} · ${Math.round(r.p[mk])}`}</span></div>`).join("") + `</div>`).join("") +
+    `<div><h4>Data used</h4><div class="m"><span>Rank by market value</span><span>#${r.rank} at the last quarter start</span></div><div class="m"><span>${esc(fy)}</span><span></span></div></div></div>`;
+}
+
 /* ---------- strategy simulator ---------- */
 /* Each strategy type: label, default params, input fields, and picks(params, buyDate) -> tickers to buy
    that month (the amount is split equally). Add new types here. */
@@ -847,6 +1086,21 @@ const SIM_TYPES = {
       return `$${s.amount}/${every(s)} split across the last completed ${per}'s ${what}${where}`;
     },
   },
+};
+SIM_TYPES.analyzer = {
+  label: "Analyzer score",
+  defaults: { uni: "sp500", grp: "", n: 5 },
+  fields: [
+    { key: "uni", label: "Index", type: "select", options: Object.entries(DATA.universes).map(([u, x]) => [u, x.label]), show: () => Object.keys(DATA.universes).length > 1 },
+    { key: "grp", label: "Group", type: "select", options: [["", "1000 + 2000"], ["1000", "Russell 1000"], ["2000", "Russell 2000"]], show: (s) => s.uni === "russell3000" },
+    { key: "n", label: "Top N", type: "number", min: 1, max: 100 },
+  ],
+  picks: (s, date) => { const i = monthIdx(date); return i == null ? [] : scoreAll(s.uni || "sp500", s.grp || "", i).slice(0, s.n).map((r) => r.t); },
+  reason: (s, date, t) => {
+    const i = monthIdx(date), r = i == null ? null : scoreAll(s.uni || "sp500", s.grp || "", i).find((x) => x.t === t);
+    return r ? `Analyzer #${r.pos}, score ${Math.round(r.score)} (${FACTORS.filter((f) => r.f[f.key] != null).map((f) => `${f.label.toLowerCase()} ${Math.round(r.f[f.key])}`).join(", ")})` : "";
+  },
+  describe: (s) => `$${s.amount}/${every(s)} split across the top ${s.n} Analyzer score${s.n > 1 ? "s" : ""} in the ${s.grp ? `Russell ${s.grp}` : DATA.universes[s.uni || "sp500"].label} (weights from the Analyzer tab)`,
 };
 const FREQS = { month: [1, "month"], quarter: [3, "quarter"], year: [12, "year"] };
 const every = (s) => FREQS[s.freq || "month"][1];
@@ -1110,7 +1364,7 @@ function drawStrategies() {
       const key = inp.dataset.k;
       if (key === "type") { Object.assign(s, { type: inp.value }, SIM_TYPES[inp.value].defaults); drawStrategies(); }
       else if (key === "freq") s.freq = inp.value;
-      else if (key === "uni" || key === "grp") { s[key] = inp.value; if (key === "uni" && inp.value === "sp500") s.grp = ""; drawStrategies(); }
+      else if (key === "uni" || key === "grp") { s[key] = inp.value; _azCache.clear(); if (key === "uni" && inp.value === "sp500") s.grp = ""; drawStrategies(); }
       else {
         s[key] = inp.type === "number" ? Math.max(+inp.min || 1, parseInt(inp.value, 10) || 1) : inp.value.trim();
         if (type.fields.some((f) => f.show)) drawStrategies();
@@ -1319,9 +1573,10 @@ function setMode(m) {
   render();
 }
 function render() {
-  const simOn = state.analysis === "sim";
-  for (const id of ["ov-panel", "stats", "hist-panel", "lists", "controls"]) $(id).hidden = simOn;
-  $("sim-view").hidden = !simOn;
+  const simOn = state.analysis === "sim", azOn = state.analysis === "analyze";
+  for (const id of ["ov-panel", "stats", "hist-panel", "lists", "controls"]) $(id).hidden = simOn || azOn;
+  $("sim-view").hidden = !simOn; $("az-view").hidden = !azOn;
+  if (azOn) { $("climb-view").hidden = $("steady-view").hidden = true; drawAnalyzer(); return; }
   if (simOn) {
     $("climb-view").hidden = $("steady-view").hidden = true;
     for (const id of ["rule-field", "margin-field", "top-field", "streak-field"]) $(id).hidden = true;
@@ -1353,18 +1608,22 @@ function init() {
   $("next").addEventListener("click", () => { if (state.idx < mode().periods.length - 1) { state.idx++; render(); } });
   const setAnalysis = (a) => {
     state.analysis = a;
-    if (a !== "sim") state.finder = a;
-    for (const [id, v] of [["an-climb", "climb"], ["an-steady", "steady"], ["an-sim", "sim"]]) $(id).setAttribute("aria-pressed", a === v);
-    $("cat-finder").setAttribute("aria-pressed", a !== "sim");
-    $("finder-tabs").hidden = a === "sim";
+    const finder = a === "climb" || a === "steady";
+    if (finder) state.finder = a;
+    for (const [id, v] of [["an-climb", "climb"], ["an-steady", "steady"], ["an-sim", "sim"], ["an-analyze", "analyze"]]) $(id).setAttribute("aria-pressed", a === v);
+    $("cat-finder").setAttribute("aria-pressed", finder);
+    $("finder-tabs").hidden = !finder;
     render();
   };
   $("an-climb").addEventListener("click", () => setAnalysis("climb"));
   $("an-steady").addEventListener("click", () => setAnalysis("steady"));
   $("an-sim").addEventListener("click", () => setAnalysis("sim"));
+  $("an-analyze").addEventListener("click", () => setAnalysis("analyze"));
+  $("an-analyze").disabled = !DATA.monthly;
   $("cat-finder").addEventListener("click", () => setAnalysis(state.finder));
   $("an-sim").disabled = !DATA.monthly;
   initSim();
+  initAnalyzer();
   $("streak").addEventListener("input", (e) => { const v = parseInt(e.target.value, 10); if (v >= 1 && v <= 40) { state.streak[state.mode] = v; render(); } });
   const setRule = (r) => {
     state.rule = r; $("rule-margin").setAttribute("aria-pressed", r === "margin"); $("rule-top").setAttribute("aria-pressed", r === "top");
