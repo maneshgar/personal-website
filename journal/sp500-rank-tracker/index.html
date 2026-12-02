@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>S&amp;P 500 Rank Tracker · Behnam Maneshgar</title>
-<!-- source-sha256: 2f48dc4174044b649ea8e73d95969d0c05d8703fe3f29b04a02363e46929e9e2 -->
+<!-- source-sha256: 1523ea9c96bc8a6f02cb2fc6f0d83790c3fa709ac8495a9657513df90bd93524 -->
 <link rel="canonical" href="https://maneshgar.com/journal/sp500-rank-tracker/">
 <meta name="description" content="Every S&amp;P 500 company ranked by market value at the start and end of each year and quarter since 2010, with the biggest climbers and a strategy simulator.">
 <meta property="og:type" content="website">
@@ -107,6 +107,7 @@ main { max-width: 1280px; margin: 0 auto; display: grid; gap: 16px; }
 h1 { font-size: 22px; margin: 0; text-wrap: balance; }
 h2 { font-size: 15px; margin: 0; }
 .sub { color: var(--ink-2); margin: 4px 0 0; }
+.tagline { color: var(--ink); font-size: 15px; }
 .intro { padding-left: 18px; display: grid; gap: 2px; }
 .intro b { color: var(--ink); font-weight: 600; }
 .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; min-width: 0; }
@@ -261,7 +262,8 @@ details ul { margin: 8px 0 0; padding-left: 18px; color: var(--ink-2); max-heigh
 
 <main>
   <header>
-    <h1>Stock Rank Tracker</h1>
+    <h1>Kompass</h1>
+    <p class="sub tagline">Decision support for stock picking: it lays out the evidence, and the decision stays yours.</p>
     <p class="sub" id="subtitle">Every company in the S&amp;P 500 (since <span id="first-year">2010</span>) or the Russell 3000 (since <span id="first-year-r">2020</span>) ranked by market value (share price × shares outstanding) at the start and end of each year and quarter.</p>
     <ul class="sub intro">
       <li><b>Ticker Finder</b> lists the companies that climbed the ranking: the biggest jumps within one period, or the ones that held or improved their rank several periods in a row.</li>
