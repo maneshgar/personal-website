@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Kompass · Behnam Maneshgar</title>
-<!-- source-sha256: 2d0aa45550cd39a5d1def0f4bff07de5ee7b55f360bbfdb7f434570bc490297a -->
-<!-- source-commit: b64cace08d25edb09c51fc3c015a7ae4fc8ca319 -->
+<!-- source-sha256: 7d0c867d350c1cf9606c5517244f7bc549c3bbc55d66cf48cae722b01a74b1a6 -->
+<!-- source-commit: 83424df8fb6cacd65c6666c6a0d92c9ede3d2770 -->
 <link rel="canonical" href="https://maneshgar.com/journal/kompass/">
 <meta name="description" content="Decision support for stock picking: S&amp;P 500 and Russell 3000 companies ranked by market value, scored and backtested.">
 <meta property="og:type" content="website">
@@ -152,7 +152,7 @@ tr.az-row.hit > td { background: color-mix(in srgb, var(--select) 12%, transpare
 .az-detail div.m span:first-child { min-width: 0; }
 .az-detail div.m span:last-child { white-space: nowrap; }
 .az-detail, .about-bar { position: sticky; left: 24px; max-width: min(100%, calc(100vw - 140px)); box-sizing: border-box; }
-.about-bar { display: flex; align-items: center; gap: 12px; margin: 10px 0 8px 24px; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-left: 4px solid var(--accent); border-radius: 8px; background: var(--surface); font-size: 13px; color: var(--ink-2); }
+.about-bar { display: flex; align-items: center; gap: 12px; margin: 6px 0 6px 24px; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-left: 4px solid var(--accent); border-radius: 8px; background: var(--surface); font-size: 13px; color: var(--ink-2); }
 .az-detail div.m span:last-child { font-variant-numeric: tabular-nums; color: var(--ink-2); }
 .wt { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
 .wt input { width: 64px; }
@@ -288,8 +288,8 @@ details ul { margin: 8px 0 0; padding-left: 18px; color: var(--ink-2); max-heigh
     <p class="sub tagline">Decision support for stock picking: it lays out the evidence, and the decision stays yours.</p>
     <p class="sub" id="subtitle">Every company in the S&amp;P 500 ranked by market value (share price × shares outstanding) at the start and end of each year and quarter.</p>
     <ul class="sub intro">
-      <li><b>Ticker Finder</b> lists the companies that climbed the ranking: the biggest jumps within one period, or the ones that held or improved their rank several periods in a row.</li>
-      <li><b>Analyzer</b> looks at every stock in the index on any past date: <i>Factor scores</i> rates them on momentum, rank trend, growth, value, quality and risk; <i>Beat a ticker</i> lists the ones that beat SPY, QQQ or another fund, and for how many periods in a row.</li>
+      <li><b>Ticker Finder</b>: <i>Rank climbers</i> lists the companies that climbed the market-value ranking in a period, optionally several periods in a row; <i>Beat a ticker</i> lists the ones that beat SPY, QQQ or another fund, and for how many periods in a row.</li>
+      <li><b>Analyzer</b> scores every stock in the index on any past date on momentum, rank trend, growth, value, quality and risk.</li>
       <li><b>Strategy simulator</b> tests buying a fund, the climbers, the top-scoring stocks or the ones beating a fund on a regular schedule, with dividends reinvested and optional sell rules.</li>
     </ul>
     <p class="disclaimer" role="note"><b>Vibe-coded tool.</b> This page was built with an AI coding assistant, and no human has verified its data, calculations or results. Treat every number as unchecked.</p>
@@ -300,9 +300,9 @@ details ul { margin: 8px 0 0; padding-left: 18px; color: var(--ink-2); max-heigh
     <button id="an-analyze" type="button" aria-pressed="false">Analyzer</button>
     <button id="an-sim" type="button" aria-pressed="false">Strategy simulator</button>
   </nav>
-  <nav class="subtabs" id="finder-tabs" role="group" aria-label="Ticker Finder analysis">
-    <button id="an-climb" type="button" aria-pressed="true">Biggest climbers</button>
-    <button id="an-steady" type="button" aria-pressed="false">Consistent climbers</button>
+  <nav class="subtabs" id="finder-tabs" role="group" aria-label="Ticker Finder tool">
+    <button id="fd-climb" type="button" aria-pressed="true">Rank climbers</button>
+    <button id="fd-beat" type="button" aria-pressed="false">Beat a ticker</button>
   </nav>
 
   <section class="panel controls" id="controls" aria-label="Filters">
@@ -330,10 +330,9 @@ details ul { margin: 8px 0 0; padding-left: 18px; color: var(--ink-2); max-heigh
         <button id="rule-top" type="button" aria-pressed="false">Top N</button>
       </div>
     </div>
-    <label class="field" id="margin-field"><span>Places gained</span><input id="margin" type="number" min="1" max="3000" step="5"></label>
+    <label class="field" id="margin-field" title="0 = held or improved its rank"><span>Places gained</span><input id="margin" type="number" min="0" max="3000" step="5"></label>
     <label class="field" id="top-field" hidden><span>Show top</span><input id="top" type="number" min="1" max="200" step="5"></label>
-    <label class="field" id="minrun-field" title="Also require the company to have held or improved its rank in each of the periods just before this one. 1 = only this period counts."><span id="minrun-label">Years in a row (at least)</span><input id="minrun" type="number" min="1" max="20" step="1" value="1"></label>
-    <label class="field" id="streak-field" hidden><span id="streak-label">Periods in a row</span><input id="streak" type="number" min="2" max="20" step="1"></label>
+    <label class="field" id="minrun-field" title="Also require the company to have held or improved its rank in each of the periods just before this one. 1 = only this period counts."><span id="minrun-label">Years in a row (at least)</span><input id="minrun" type="number" min="1" max="40" step="1" value="1"></label>
     <label class="field" id="sector-field"><span>Sector</span><select id="sector"><option value="">All sectors</option></select></label>
   </section>
 
@@ -344,23 +343,16 @@ details ul { margin: 8px 0 0; padding-left: 18px; color: var(--ink-2); max-heigh
 
   <section class="panel stats" id="stats" aria-label="Period summary"></section>
 
-  <div class="grid2" id="steady-view" hidden>
-    <section class="panel" aria-labelledby="bump-title">
-      <div class="panel-head"><h2 id="bump-title">Rank over the window</h2><p>Rank 1 is the largest company. Hover a line for details.</p></div>
-      <div id="bump"></div>
-      <div class="legend" id="bump-legend"></div>
-    </section>
-    <section class="panel" aria-labelledby="st-title">
-      <div class="panel-head"><h2 id="st-title">Consistent climbers</h2><p>Click a row to see its rank history below.</p></div>
-      <div class="table-wrap"><table id="st-tbl"></table></div>
-    </section>
-  </div>
-
   <div class="grid2" id="climb-view">
-    <section class="panel" aria-labelledby="slope-title">
+    <section class="panel" id="slope-panel" aria-labelledby="slope-title">
       <div class="panel-head"><h2 id="slope-title">Rank at start and end</h2><p>Rank 1 is the largest company. Hover a line for details.</p></div>
       <div id="slope"></div>
       <div class="legend" id="slope-legend"></div>
+    </section>
+    <section class="panel" id="bump-panel" aria-labelledby="bump-title" hidden>
+      <div class="panel-head"><h2 id="bump-title">Rank over the window</h2><p>Rank 1 is the largest company. Hover a line for details.</p></div>
+      <div id="bump"></div>
+      <div class="legend" id="bump-legend"></div>
     </section>
     <section class="panel" aria-labelledby="tbl-title">
       <div class="panel-head"><h2 id="tbl-title">Climbers</h2><p>Click a row to see its rank history below.</p></div>
@@ -369,10 +361,6 @@ details ul { margin: 8px 0 0; padding-left: 18px; color: var(--ink-2); max-heigh
   </div>
 
   <div id="az-view" hidden style="display:grid;gap:16px">
-    <nav class="subtabs" id="az-tabs" role="group" aria-label="Analyzer tool">
-      <button type="button" data-tool="score" aria-pressed="true">Factor scores</button>
-      <button type="button" data-tool="beat" aria-pressed="false">Beat a ticker</button>
-    </nav>
     <section class="panel controls" aria-label="Analyzer filters">
       <div class="field"><span>Index</span><div class="seg" role="group" aria-label="Index" id="az-uni"></div></div>
       <label class="field" id="az-grp-field" hidden><span>Russell group</span><select id="az-grp">
@@ -478,7 +466,7 @@ const sector = (t) => (DATA.companies[t] || [t, "Unknown"])[1];
 
 DATA.modes = DATA.universes.sp500.modes;
 const uniLabel = (u = state.uni) => DATA.universes[u].label;
-const state = { uni: "sp500", group: "", analysis: "climb", finder: "climb", streak: { ...(DATA.streak || { year: 3, quarter: 4 }) }, sSort: ["gained", -1], mode: DATA.modes.year ? "year" : "quarter", idx: 0, margin: 50, rule: DATA.select || "margin", top: DATA.top_n || 20, sector: "", selected: null, sort: ["gained", -1], minRun: 1 };
+const state = { uni: "sp500", group: "", analysis: "climb", mode: DATA.modes.year ? "year" : "quarter", idx: 0, margin: 50, rule: DATA.select || "margin", top: DATA.top_n || 20, sector: "", selected: null, sort: ["gained", -1], minRun: 1 };
 
 function el(tag, attrs = {}, parent) {
   const e = document.createElementNS(NS, tag);
@@ -524,8 +512,8 @@ const runOf = (t, p = period()) => runs()[mode().periods.indexOf(p)]?.get(t)?.k 
 const runOk = (r, p) => state.minRun <= 1 || runOf(r.t, p) >= state.minRun;
 const ruleText = () => state.rule === "top" ? `Top ${state.top} climbers` : `Climbed ≥ ${state.margin} places`;
 
-/* Consistent climbers: end rank <= start rank in each of the last N periods, N in a row. */
-const steadyN = () => state.streak[state.mode];
+/* Runs: end rank <= start rank in each period, counted back from each period. */
+const steadyN = () => Math.max(1, state.minRun);
 const unit = (n) => state.mode === "year" ? (n === 1 ? "year" : "years") : (n === 1 ? "quarter" : "quarters");
 let _runs = { key: "", runs: [] };
 function runs() {
@@ -545,9 +533,9 @@ function runs() {
   return out;
 }
 function steadyList(i = state.idx) {
-  const n = steadyN(), res = [];
+  const n = steadyN(), res = [], cl = climbers(mode().periods[i]);
   for (const [t, r] of runs()[i]) {
-    if (r.k < n) continue;
+    if (r.k < n || !cl.has(t)) continue;
     const sec = sector(t);
     if (state.sector && sec !== state.sector) continue;
     if (state.group && r.grp !== state.group) continue;
@@ -561,9 +549,9 @@ function steadyList(i = state.idx) {
 function drawOverview() {
   const box = $("overview"), periods = mode().periods;
   const W = Math.max(320, box.clientWidth), H = 150, m = { l: 32, r: 8, t: 18, b: 24 };
-  const steady = state.analysis === "steady", top = !steady && state.rule === "top";
-  $("ov-title").textContent = steady ? `Consistent climbers per period (${steadyN()} ${unit(steadyN())} in a row)` : top ? "Biggest climb per period" : "Climbers per period";
-  const counts = periods.map((p, i) => steady ? steadyList(i).length : top ? Math.max(0, ...rowsOf(p).filter((r) => passes(r) && runOk(r, p)).map((r) => r.gained)) : climbers(p).size);
+  const top = state.rule === "top", inRow = state.minRun > 1 ? ` (${state.minRun} ${unit(state.minRun)} in a row)` : "";
+  $("ov-title").textContent = (top ? "Biggest climb per period" : "Climbers per period") + inRow;
+  const counts = periods.map((p) => top ? Math.max(0, ...rowsOf(p).filter((r) => passes(r) && runOk(r, p)).map((r) => r.gained)) : climbers(p).size);
   const max = Math.max(4, ...counts), step = niceStep(max / 3);
   const yTop = Math.ceil(max / step) * step;
   const svg = svgRoot(box, W, H);
@@ -587,7 +575,7 @@ function drawOverview() {
     if (lab && (state.mode === "quarter" || band > 30 || i % 2 === 0))
       el("text", { x: state.mode === "year" ? cx : cx - band / 2, y: H - 6, "text-anchor": state.mode === "year" ? "middle" : "start" }, svg).textContent = lab;
     const hit = el("rect", { x: cx - band / 2, y: m.t, width: band, height: ih, fill: "transparent", style: "cursor:pointer" }, svg);
-    hit.addEventListener("mousemove", (e) => showTip(e, `<b>${p.label}${p.partial ? " (to date)" : ""}</b><div class="row"><span>${steady ? "Consistent climbers" : top ? "Biggest climb (places)" : `Climbers ≥ ${state.margin}`}</span><span>${v}</span></div><div class="row"><span>Compared</span><span>${p.rows.length}</span></div>`));
+    hit.addEventListener("mousemove", (e) => showTip(e, `<b>${p.label}${p.partial ? " (to date)" : ""}</b><div class="row"><span>${top ? "Biggest climb (places)" : `Climbers ≥ ${state.margin}`}</span><span>${v}</span></div><div class="row"><span>Compared</span><span>${p.rows.length}</span></div>`));
     hit.addEventListener("mouseleave", hideTip);
     hit.addEventListener("click", () => { state.idx = i; state.selected = null; render(); });
   });
@@ -603,7 +591,6 @@ function roundedTop(x, y, w, h, r) {
 
 /* ---------- stats ---------- */
 function drawStats() {
-  if (state.analysis === "steady") return drawSteadyStats();
   const p = period(), rows = rowsOf(p), cl = rows.filter((r) => isClimber(r, p));
   const cut = cl.length ? Math.min(...cl.map((r) => r.gained)) : 0;
   const best = cl.slice().sort((a, b) => b.gained - a.gained)[0];
@@ -611,23 +598,10 @@ function drawStats() {
   $("stats").innerHTML = [
     state.rule === "top"
       ? [cl.length ? `+${cut}` : "–", `places needed to make the top ${state.top}${state.sector ? ` (${state.sector})` : ""}`]
-      : [cl.length, `climbed ≥ ${state.margin} places${state.minRun > 1 ? `, ${state.minRun} ${unit(state.minRun)} in a row` : ""}${state.sector ? ` (${state.sector})` : ""}`],
+      : [cl.length, `${state.margin ? `climbed ≥ ${state.margin} places` : "held or improved their rank"}${state.minRun > 1 ? `, ${state.minRun} ${unit(state.minRun)} in a row` : ""}${state.sector ? ` (${state.sector})` : ""}`],
     [best ? `${best.t} +${best.gained}` : "–", best ? `biggest climb: ${esc(name(best.t))}` : "no climbers at this margin"],
     [p.new.length, "joined the index during the period"],
     [`${cov}%`, `of members ranked (${p.ranked[0]} at start, ${p.ranked[1]} at end)`],
-  ].map(([v, l]) => `<div class="stat"><b>${esc(v)}</b><span>${l}</span></div>`).join("");
-}
-
-function drawSteadyStats() {
-  const p = period(), n = steadyN(), list = steadyList();
-  const best = list.slice().sort((a, b) => b.gained - a.gained)[0];
-  const longest = list.slice().sort((a, b) => b.k - a.k || b.gained - a.gained)[0];
-  const cov = Math.round((100 * Math.min(p.ranked[0], p.ranked[1])) / Math.max(p.members[0], p.members[1]));
-  $("stats").innerHTML = [
-    [list.length, `held or improved their rank ${n} ${unit(n)} in a row${state.sector ? ` (${state.sector})` : ""}`],
-    [best ? `${best.t} ${best.gained >= 0 ? "+" : ""}${best.gained}` : "–", best ? `biggest net climb: ${esc(name(best.t))}` : "no company qualifies"],
-    [longest ? `${longest.k} ${unit(longest.k)}` : "–", longest ? `longest run: ${esc(name(longest.t))}` : "longest run"],
-    [`${cov}%`, `of members ranked in ${p.label}`],
   ].map(([v, l]) => `<div class="stat"><b>${esc(v)}</b><span>${l}</span></div>`).join("");
 }
 
@@ -692,31 +666,6 @@ function drawBump() {
   $("bump-legend").innerHTML = `<span><i style="background:var(--accent)"></i>Held or improved rank every ${unit(1)} (15 biggest net climbs labelled)</span>` +
     (state.selected ? `<span><i style="background:var(--select)"></i>Selected: ${esc(state.selected)}</span>` : "");
 }
-const SCOLS = [
-  ["co", "Company", (r) => name(r.t)], ["gained", "Net gain", (r) => r.gained, 1], ["from", "Rank then", (r) => r.from, 1],
-  ["to", "Rank now", (r) => r.to, 1], ["k", "Run", (r) => r.k, 1], ["sec", "Sector", (r) => r.sec],
-];
-function drawSteadyTable() {
-  const n = steadyN(), rows = steadyList(), [key, dir] = state.sSort, col = SCOLS.find((c) => c[0] === key);
-  rows.sort((a, b) => { const va = col[2](a), vb = col[2](b); return (va > vb ? 1 : va < vb ? -1 : 0) * dir; });
-  $("st-title").textContent = `Consistent climbers (${rows.length})`;
-  const head = `<thead><tr>${SCOLS.map(([k, label, , num]) =>
-    `<th class="${num ? "n" : ""}" aria-sort="${k === key ? (dir > 0 ? "ascending" : "descending") : "none"}"><button type="button" data-k="${k}">${label}${k === key ? (dir > 0 ? " ↑" : " ↓") : ""}</button></th>`).join("")}</tr></thead>`;
-  const body = rows.length ? rows.map((r) => `<tr tabindex="0" data-t="${esc(r.t)}" aria-selected="${r.t === state.selected}">
-      <td><span class="co" title="${esc(name(r.t))}">${esc(name(r.t))}</span><span class="tk">${esc(r.t)}</span></td>
-      <td class="n ${r.gained > 0 ? "up" : ""}">${r.gained > 0 ? "+" : ""}${r.gained}</td><td class="n">${r.from}</td><td class="n">${r.to}</td>
-      <td class="n">${r.k} ${unit(r.k)}</td><td>${esc(r.sec)}</td></tr>`).join("")
-    : `<tr><td colspan="6" class="empty">No company held or improved its rank ${n} ${unit(n)} in a row${state.sector ? " in this sector" : ""}.</td></tr>`;
-  $("st-tbl").innerHTML = head + `<tbody>${body}</tbody>`;
-  $("st-tbl").querySelectorAll("th button").forEach((b) => b.addEventListener("click", () => {
-    const k = b.dataset.k; state.sSort = [k, state.sSort[0] === k ? -state.sSort[1] : (k === "co" || k === "sec" ? 1 : -1)]; drawSteadyTable();
-  }));
-  $("st-tbl").querySelectorAll("tbody tr[data-t]").forEach((tr) => {
-    tr.addEventListener("click", () => select(tr.dataset.t));
-    tr.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(tr.dataset.t); } });
-  });
-}
-
 /* ---------- slope chart ---------- */
 function drawSlope() {
   const box = $("slope"), p = period(), rows = rowsOf(p);
@@ -833,7 +782,7 @@ function drawHistory() {
     el("text", { x: m.l - 6, y: y(r) + 4, "text-anchor": "end" }, svg).textContent = r;
   }
   // shade the selected period
-  const p = period(), w0 = state.analysis === "steady" ? md.periods[Math.max(0, state.idx - steadyN() + 1)] : p;
+  const p = period(), w0 = md.periods[Math.max(0, state.idx - steadyN() + 1)];
   const a = md.dates.indexOf(w0.start), b = md.dates.indexOf(p.end);
   if (a >= 0 && b >= 0) el("rect", { x: x(a), y: m.t, width: Math.max(2, x(b) - x(a)), height: H - m.t - m.b, fill: "var(--accent)", opacity: 0.08 }, svg);
   const years = [...new Set(md.dates.map((d) => d.slice(0, 4)))];
@@ -1061,11 +1010,6 @@ function initAnalyzer() {
   $("az-date").innerHTML = dates.map((d, k) => [d, k]).reverse().map(([d, k]) => `<option value="${k}">${k === dates.length - 1 ? `${d} (latest)` : d}</option>`).join("");
   $("az-date").addEventListener("change", (e) => { az.i = +e.target.value; drawAnalyzer(); });
   $("az-sector").addEventListener("change", (e) => { az.sector = e.target.value; drawAnalyzer(); });
-  for (const b of $("az-tabs").children) b.addEventListener("click", () => {
-    az.tool = b.dataset.tool; az.sort = az.tool === "beat" ? [az.run ? "run" : "ex", -1] : ["score", -1];
-    for (const c of $("az-tabs").children) c.setAttribute("aria-pressed", c === b);
-    drawAnalyzer();
-  });
   $("az-bench").innerHTML = BENCH.filter(([t]) => DATA.monthly.prices[t]).map(([t, l]) => `<option value="${t}">${l}</option>`).join("");
   $("az-bench").addEventListener("change", (e) => { az.bench = e.target.value; az.sort = ["ex", -1]; drawAnalyzer(); });
   $("az-ex").addEventListener("change", (e) => { az.ex = +e.target.value; az.sort = ["ex", -1]; drawAnalyzer(); });
@@ -1127,7 +1071,7 @@ function drawAnalyzer() {
     (shown.length ? shown.map((r, j) => {
       const open = az.open.has(r.t);
       return `<tr class="az-row${r === hit ? " hit" : ""}" data-t="${esc(r.t)}" tabindex="0" aria-expanded="${open}">${cells(r, r === hit && j >= az.top ? rows.indexOf(r) : j)}</tr>` +
-        (open ? `<tr class="lot-row"><td colspan="${ncol}">${aboutBar(r.t)}${azDetail(r, date)}</td></tr>` : "");
+        (open ? `<tr class="lot-row"><td colspan="${ncol}">${azDetail(r, date)}${aboutBar(r.t)}</td></tr>` : "");
     }).join("") : `<tr><td colspan="${ncol}" class="empty">${beat && az.run ? `No stock beat ${esc(B)} in ${az.run} back-to-back ${per} periods.` : "Nothing to score."}</td></tr>`) + "</tbody>";
   wireAbout($("az-tbl"));
   $("az-tbl").querySelectorAll("th[data-sort]").forEach((h) => h.addEventListener("click", () => {
@@ -1728,7 +1672,7 @@ function drawHoldings(results) {
         <td class="n">${h.buys}</td><td class="n">${money(h.cost)}</td>${hasSold ? `<td class="n">${h.got ? money(h.got) : "–"}</td>` : ""}<td class="n">${h.held ? money(h.value) : "–"}</td>
         <td class="n ${back >= h.cost ? "up" : "down"}">${pct(back / h.cost - 1)}</td>
         <td style="white-space:nowrap">${h.held ? "" : '<span class="pill">sold</span>'}${h.stale ? `<span class="flag" title="Yahoo has no price after this date (acquired or delisted); valued at the last known price">prices end ${h.stale}</span>` : ""}</td></tr>` +
-        (isOpen ? `<tr class="lot-row"><td colspan="${ncol}">${aboutBar(h.t)}${lotTable(h)}</td></tr>` : "");
+        (isOpen ? `<tr class="lot-row"><td colspan="${ncol}">${lotTable(h)}${aboutBar(h.t)}</td></tr>` : "");
     }).join("") : `<tr><td colspan="${ncol}" class="empty">Nothing bought yet.</td></tr>`) +
     (r.cash ? `<tr><td>Cash (buys with nothing to buy${hasSold ? ", or sale money" : ""})</td><td></td><td class="n">${money(r.cash)}</td>${hasSold ? "<td></td>" : ""}<td class="n">${money(r.cash)}</td><td class="n">0%</td><td></td></tr>` : "") + "</tbody>";
   wireAbout($("hold-tbl"));
@@ -1770,8 +1714,13 @@ function initSim() {
 /* ---------- wiring ---------- */
 function select(t) {
   state.selected = t;
-  if (state.analysis === "steady") { drawBump(); drawSteadyTable(); } else { drawSlope(); drawTable(); }
+  drawLeft(); drawTable();
   drawHistory();
+}
+function drawLeft() {
+  const win = state.minRun > 1;
+  $("slope-panel").hidden = win; $("bump-panel").hidden = !win;
+  win ? drawBump() : drawSlope();
 }
 function fillPeriods() {
   $("period").innerHTML = mode().periods.map((p, i) => `<option value="${i}">${p.label}${p.partial ? " (to date)" : ""}</option>`).join("");
@@ -1807,32 +1756,32 @@ function setMode(m, endHint) {
   render();
 }
 function render() {
-  const simOn = state.analysis === "sim", azOn = state.analysis === "analyze";
+  const simOn = state.analysis === "sim", azOn = state.analysis === "analyze" || state.analysis === "beat";
   for (const id of ["ov-panel", "stats", "hist-panel", "lists", "controls"]) $(id).hidden = simOn || azOn;
   $("sim-view").hidden = !simOn; $("az-view").hidden = !azOn;
-  if (azOn) { $("climb-view").hidden = $("steady-view").hidden = true; drawAnalyzer(); return; }
+  if (azOn) {
+    const tool = state.analysis === "beat" ? "beat" : "score";
+    if (az.tool !== tool) { az.tool = tool; az.sort = tool === "beat" ? [az.run ? "run" : "ex", -1] : ["score", -1]; }
+    $("climb-view").hidden = true; drawAnalyzer(); return;
+  }
   if (simOn) {
-    $("climb-view").hidden = $("steady-view").hidden = true;
-    for (const id of ["rule-field", "margin-field", "top-field", "streak-field", "minrun-field"]) $(id).hidden = true;
+    $("climb-view").hidden = true;
+    for (const id of ["rule-field", "margin-field", "top-field", "minrun-field"]) $(id).hidden = true;
     runSim(); return;
   }
   $("period").value = state.idx;
-  const steady = state.analysis === "steady";
-  $("climb-view").hidden = steady; $("steady-view").hidden = !steady;
-  $("rule-field").hidden = steady; $("margin-field").hidden = steady || state.rule !== "margin"; $("top-field").hidden = steady || state.rule !== "top";
-  $("streak-field").hidden = !steady; $("streak").value = steadyN();
-  $("minrun-field").hidden = steady; $("minrun").value = state.minRun;
+  $("climb-view").hidden = false;
+  $("rule-field").hidden = false; $("margin-field").hidden = state.rule !== "margin"; $("top-field").hidden = state.rule !== "top";
+  $("minrun-field").hidden = false; $("minrun").value = state.minRun;
   $("minrun-label").textContent = state.mode === "year" ? "Years in a row (at least)" : "Quarters in a row (at least)";
-  $("streak-label").textContent = state.mode === "year" ? "Years in a row" : "Quarters in a row";
-  $("showing-label").textContent = steady ? "Window ends" : "Showing";
-  const cands = steady ? steadyList() : rowsOf(period()).filter((r) => isClimber(r));
+  const cands = rowsOf(period()).filter((r) => isClimber(r));
   if (!state.selected || !cands.some((r) => r.t === state.selected)) {
     const top = cands.slice().sort((a, b) => b.gained - a.gained)[0];
     if (top) state.selected = top.t;
   }
   $("prev").disabled = state.idx === 0; $("next").disabled = state.idx === mode().periods.length - 1;
   drawOverview(); drawStats();
-  if (steady) { drawBump(); drawSteadyTable(); } else { drawSlope(); drawTable(); }
+  drawLeft(); drawTable();
   drawHistory(); drawLists();
 }
 function init() {
@@ -1844,23 +1793,23 @@ function init() {
   $("next").addEventListener("click", () => { if (state.idx < mode().periods.length - 1) { state.idx++; render(); } });
   const setAnalysis = (a) => {
     state.analysis = a;
-    const finder = a === "climb" || a === "steady";
+    const finder = a === "climb" || a === "beat";
     if (finder) state.finder = a;
-    for (const [id, v] of [["an-climb", "climb"], ["an-steady", "steady"], ["an-sim", "sim"], ["an-analyze", "analyze"]]) $(id).setAttribute("aria-pressed", a === v);
+    for (const [id, v] of [["an-sim", "sim"], ["an-analyze", "analyze"], ["fd-climb", "climb"], ["fd-beat", "beat"]]) $(id).setAttribute("aria-pressed", a === v);
     $("cat-finder").setAttribute("aria-pressed", finder);
     $("finder-tabs").hidden = !finder;
     render();
   };
-  $("an-climb").addEventListener("click", () => setAnalysis("climb"));
-  $("an-steady").addEventListener("click", () => setAnalysis("steady"));
   $("an-sim").addEventListener("click", () => setAnalysis("sim"));
   $("an-analyze").addEventListener("click", () => setAnalysis("analyze"));
   $("an-analyze").disabled = !DATA.monthly;
-  $("cat-finder").addEventListener("click", () => setAnalysis(state.finder));
+  $("cat-finder").addEventListener("click", () => setAnalysis(state.finder || "climb"));
+  $("fd-climb").addEventListener("click", () => setAnalysis("climb"));
+  $("fd-beat").addEventListener("click", () => setAnalysis("beat"));
+  $("fd-beat").disabled = !DATA.monthly;
   $("an-sim").disabled = !DATA.monthly;
   initSim();
   initAnalyzer();
-  $("streak").addEventListener("input", (e) => { const v = parseInt(e.target.value, 10); if (v >= 1 && v <= 40) { state.streak[state.mode] = v; render(); } });
   const setRule = (r) => {
     state.rule = r; $("rule-margin").setAttribute("aria-pressed", r === "margin"); $("rule-top").setAttribute("aria-pressed", r === "top");
     render();
@@ -1871,7 +1820,7 @@ function init() {
   $("top").value = state.top;
   $("top").addEventListener("input", (e) => { const v = parseInt(e.target.value, 10); if (v > 0) { state.top = v; render(); } });
   $("rule-margin").setAttribute("aria-pressed", state.rule === "margin"); $("rule-top").setAttribute("aria-pressed", state.rule === "top");
-  $("margin").addEventListener("input", (e) => { const v = parseInt(e.target.value, 10); if (v > 0) { state.margin = v; render(); } });
+  $("margin").addEventListener("input", (e) => { const v = parseInt(e.target.value, 10); if (v >= 0) { state.margin = v; render(); } });
   $("sector").addEventListener("change", (e) => { state.sector = e.target.value; render(); });
   let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(render, 120); });
   // every known index is listed; one without data yet is shown disabled with how to add it
