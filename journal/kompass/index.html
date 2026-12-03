@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Kompass · Behnam Maneshgar</title>
-<!-- source-sha256: 7d0c867d350c1cf9606c5517244f7bc549c3bbc55d66cf48cae722b01a74b1a6 -->
-<!-- source-commit: 83424df8fb6cacd65c6666c6a0d92c9ede3d2770 -->
+<!-- source-sha256: a1eeae9c3e039a70686623cef7a8d231b012a1f670a75a49ca93684914b9a1d2 -->
+<!-- source-commit: 27b95f6411f7af78d2d32ec2f34519b51257d7f5 -->
 <link rel="canonical" href="https://maneshgar.com/journal/kompass/">
 <meta name="description" content="Decision support for stock picking: S&amp;P 500 and Russell 3000 companies ranked by market value, scored and backtested.">
 <meta property="og:type" content="website">
@@ -144,7 +144,12 @@ select {
 .score { font-weight: 700; font-size: 14px; }
 #az-tbl th[data-sort] { cursor: pointer; }
 #az-tbl th[data-sort]:hover { color: var(--accent); }
-tr.az-row { cursor: pointer; }
+tr.az-row, tr.climb-row { cursor: pointer; }
+.cd-fit { position: sticky; left: 0; box-sizing: border-box; }
+.cd-fit .az-detail, .cd-fit .about-bar { position: static; max-width: none; margin-left: 12px; padding-left: 12px; }
+.cd-fit .az-detail { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-left: 0; }
+.cd-fit .about-bar { flex-wrap: wrap; margin-right: 4px; }
+.cd-fit > .note { margin-left: 12px !important; }
 tr.az-row.hit > td { background: color-mix(in srgb, var(--select) 12%, transparent); }
 .az-detail { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px 24px; padding: 6px 0 10px 24px; font-size: 12px; }
 .az-detail h4 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); }
@@ -466,7 +471,7 @@ const sector = (t) => (DATA.companies[t] || [t, "Unknown"])[1];
 
 DATA.modes = DATA.universes.sp500.modes;
 const uniLabel = (u = state.uni) => DATA.universes[u].label;
-const state = { uni: "sp500", group: "", analysis: "climb", mode: DATA.modes.year ? "year" : "quarter", idx: 0, margin: 50, rule: DATA.select || "margin", top: DATA.top_n || 20, sector: "", selected: null, sort: ["gained", -1], minRun: 1 };
+const state = { uni: "sp500", group: "", analysis: "climb", mode: DATA.modes.year ? "year" : "quarter", idx: 0, margin: 50, rule: DATA.select || "margin", top: DATA.top_n || 20, sector: "", selected: null, sort: ["gained", -1], minRun: 1, open: new Set() };
 
 function el(tag, attrs = {}, parent) {
   const e = document.createElementNS(NS, tag);
@@ -743,20 +748,39 @@ function drawTable() {
   $("tbl-title").textContent = `Climbers (${rows.length})`;
   const head = `<thead><tr>${COLS.map(([k, label, , n]) =>
     `<th class="${n ? "n" : ""}" aria-sort="${k === key ? (dir > 0 ? "ascending" : "descending") : "none"}"><button type="button" data-k="${k}">${label}${k === key ? (dir > 0 ? " ↑" : " ↓") : ""}</button></th>`).join("")}<th></th></tr></thead>`;
-  const body = rows.length ? rows.map((r) => `<tr tabindex="0" data-t="${esc(r.t)}" aria-selected="${r.t === state.selected}">
-      <td><span class="co" title="${esc(name(r.t))}">${esc(name(r.t))}</span><span class="tk">${esc(r.t)}</span></td>
+  const body = rows.length ? rows.map((r) => `<tr tabindex="0" class="climb-row" data-t="${esc(r.t)}" aria-selected="${r.t === state.selected}" aria-expanded="${state.open.has(r.t)}">
+      <td><span class="caret" aria-hidden="true">${state.open.has(r.t) ? "▼" : "▶"}</span><span class="co" title="${esc(name(r.t))}">${esc(name(r.t))}</span><span class="tk">${esc(r.t)}</span></td>
       <td class="n up">+${r.gained}</td><td class="n" title="${state.mode === "year" ? "Years" : "Quarters"} in a row, up to this one, in which it held or improved its rank">${r.k}</td><td class="n">${r.s}</td><td class="n">${r.e}</td>
       <td class="n">${fmtB(r.ms)} → ${fmtB(r.me)}</td><td class="n ${r.pc >= 0 ? "up" : "down"}">${fmtPct(r.pc)}</td>
-      <td>${esc(r.sec)}</td><td>${r.chk ? `<span class="flag" title="${esc(r.chk)}">check</span>` : ""}</td></tr>`).join("")
+      <td>${esc(r.sec)}</td><td>${r.chk ? `<span class="flag" title="${esc(r.chk)}">check</span>` : ""}</td></tr>` +
+      (state.open.has(r.t) ? `<tr class="lot-row"><td colspan="${COLS.length + 1}" style="padding-left:0"><div class="cd-fit">${climbDetail(r.t, period())}</div></td></tr>` : "")).join("")
     : `<tr><td colspan="9" class="empty">${state.rule === "top" ? "No company improved its rank" : `No company climbed ${state.margin}+ places`}${state.minRun > 1 ? ` with ${state.minRun} ${unit(state.minRun)} in a row` : ""}${state.sector ? " in this sector" : ""}.${state.rule === "top" ? "" : " Try a lower number."}</td></tr>`;
   $("tbl").innerHTML = head + `<tbody>${body}</tbody>`;
   $("tbl").querySelectorAll("th button").forEach((b) => b.addEventListener("click", () => {
     const k = b.dataset.k; state.sort = [k, state.sort[0] === k ? -state.sort[1] : (k === "co" || k === "sec" ? 1 : -1)]; drawTable();
   }));
+  wireAbout($("tbl"));
+  // keep the details inside the visible part of the (scrollable) table
+  const fitW = $("tbl").parentElement.clientWidth - 8;
+  $("tbl").querySelectorAll(".cd-fit").forEach((d) => { d.style.width = `${fitW}px`; });
+  // click a climber: select it (rank history below) and open or close its details
+  const toggle = (t) => { state.open.has(t) ? state.open.delete(t) : state.open.add(t); select(t); };
   $("tbl").querySelectorAll("tbody tr[data-t]").forEach((tr) => {
-    tr.addEventListener("click", () => select(tr.dataset.t));
-    tr.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(tr.dataset.t); } });
+    tr.addEventListener("click", () => toggle(tr.dataset.t));
+    tr.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(tr.dataset.t); } });
   });
+}
+// Analyzer factor scores for a climber as of the end of the period (the last month on or before it)
+function climbDetail(t, p) {
+  let out = "";
+  if (DATA.monthly) {
+    const ds = DATA.monthly.dates; let i = -1;
+    for (let k = 0; k < ds.length; k++) if (ds[k] <= p.end) i = k;
+    const r = i >= 0 ? scoreAll(state.uni, state.group, i).find((x) => x.t === t) : null;
+    out = r ? `<p class="note" style="margin:6px 0 0 24px">Factor scores as of ${ds[i]}, the end of ${esc(p.label)}: score <b>${Math.round(r.score)}</b> of 100 (weights from the Analyzer tab).</p>` + azDetail(r, ds[i])
+      : `<p class="note" style="margin:6px 0 0 24px">No factor scores for this company on ${i >= 0 ? ds[i] : p.end}.</p>`;
+  }
+  return out + aboutBar(t);
 }
 
 /* ---------- rank history for one company ---------- */
