@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Kompass · Behnam Maneshgar</title>
-<!-- source-sha256: 582087915293dd6478b7cfc0a9473180c5d30d9d75a1e12b0a126c4d62ddb6e6 -->
-<!-- source-commit: 7fa9444d8b50330bee4ed1663dcb407188cb1f3c -->
+<!-- source-sha256: 3207242234b26e0e5b954db2a6d91f6d32ad890d13ef192e105600005d97e75f -->
+<!-- source-commit: 195ff1f0ea4e1a600885b06ea2f5e6255a516932 -->
 <link rel="canonical" href="https://maneshgar.com/journal/kompass/">
 <meta name="description" content="Decision support for stock picking: S&amp;P 500 and Russell 3000 companies ranked by market value, scored and backtested.">
 <meta property="og:type" content="website">
@@ -404,6 +404,8 @@ details ul { margin: 8px 0 0; padding-left: 18px; color: var(--ink-2); max-heigh
           <p class="note" style="margin:4px 0 0">Each strategy buys on the first trading day of the start month, then every month, quarter or year until today. Prices include reinvested dividends. Climber strategies only use periods that had already ended on the buy date (Russell 3000 picks start in 2020). A buy date with nothing to buy is held as cash, unless you tick funds under "If nothing to buy", which then get that buy split evenly; those fund purchases are never sold by the sell rules. Sell rules are optional and are checked at the start of every month, using only prices and ranks known that day; hover a rule for details. A company sold for a rank fall, a loss or a trailing stop is not bought again until another period has closed.</p></div>
         <div class="controls">
           <label class="field"><span>Start</span><select id="sim-start"></select></label>
+          <label class="field" title="Every strategy buys on the same schedule"><span>Buy every</span><select id="sim-freq"><option value="month">Month</option><option value="quarter">Quarter</option><option value="year">Year</option></select></label>
+          <label class="field" title="Every strategy invests the same amount on each buy date"><span>$ per buy</span><input id="sim-amount" type="number" min="1" step="50" value="100" style="width:100px"></label>
           <button class="btn" id="sim-add" type="button">Add strategy</button>
         </div>
       </div>
@@ -1344,9 +1346,10 @@ const describeAll = (s) => {
   return `${base}; sell when ${rules.map((r) => SELL_RULES[r.k].text(r)).join(" or ")}, money ${dest}`;
 };
 const SIM_COLORS = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)", "var(--s5)", "var(--s6)"];
-const sim = { start: null, strategies: [], hold: 0, nextColor: 0, scale: "lin" };
+const sim = { start: null, strategies: [], hold: 0, nextColor: 0, scale: "lin", freq: "month", amount: 100 };
 function addStrategy(type, params = {}) {
-  sim.strategies.push({ type, amount: 100, freq: "month", sells: [], dest: "reinvest", fill: [], ...SIM_TYPES[type].defaults, ...params, color: SIM_COLORS[sim.nextColor++ % SIM_COLORS.length] });
+  // amount and schedule are shared by all strategies (set at the top of the simulator)
+  sim.strategies.push({ type, sells: [], dest: "reinvest", fill: [], ...SIM_TYPES[type].defaults, ...params, freq: sim.freq, amount: sim.amount, color: SIM_COLORS[sim.nextColor++ % SIM_COLORS.length] });
 }
 
 // Last period of a mode that had fully ended before the buy date.
@@ -1568,8 +1571,6 @@ function drawStrategies() {
     card.innerHTML = `<span class="swatch" style="background:${s.color}"></span>
       <label class="field"><span>Strategy</span><select id="sf-${k}-type" data-k="type">${Object.entries(SIM_TYPES).map(([v, t]) => `<option value="${v}"${s.type === v ? " selected" : ""}>${t.label}</option>`).join("")}</select></label>
       ${fieldHtml}
-      <label class="field"><span>Buy every</span><select id="sf-${k}-freq" data-k="freq">${Object.entries(FREQS).map(([v, f]) => `<option value="${v}"${(s.freq || "month") === v ? " selected" : ""}>${f[1][0].toUpperCase() + f[1].slice(1)}</option>`).join("")}</select></label>
-      <label class="field"><span>$ per buy</span><input id="sf-${k}-amount" data-k="amount" type="number" min="1" step="50" value="${s.amount}"></label>
       <button class="btn rm" type="button" data-rm="${k}"${sim.strategies.length < 2 ? " disabled" : ""}>Remove</button>
       <div class="sells">
         <span class="sells-lbl">Sell when</span>
@@ -1873,6 +1874,11 @@ function initSim() {
   const ten = opts.find(([l]) => l.startsWith("10 years")) || opts[opts.length - 1];
   sim.start = ten[1]; $("sim-start").value = sim.start;
   $("sim-start").addEventListener("change", (e) => { sim.start = +e.target.value; runSim(); });
+  $("sim-freq").addEventListener("change", (e) => { sim.freq = e.target.value; for (const x of sim.strategies) x.freq = sim.freq; runSim(); });
+  $("sim-amount").addEventListener("change", (e) => {
+    sim.amount = Math.max(1, parseInt(e.target.value, 10) || 100); e.target.value = sim.amount;
+    for (const x of sim.strategies) x.amount = sim.amount; runSim();
+  });
   $("sim-add").addEventListener("click", () => { addStrategy("climbers", { rule: "top", n: 5 }); drawStrategies(); runSim(); });
   $("hold-pick").addEventListener("change", (e) => { sim.hold = +e.target.value; drawHoldings(sim._last || []); });
   $("roll-run").addEventListener("click", runRoll);
@@ -1974,7 +1980,7 @@ function saveSettings() {
       tab: state.analysis,
       f: { uni: state.uni, mode: state.mode, period: period()?.label, rule: state.rule, margin: state.margin, top: state.top, minRun: state.minRun, sector: state.sector, group: state.group },
       az: ds ? { uni: az.uni, grp: az.grp, sector: az.sector, bench: az.bench, ex: az.ex, run: az.run, top: az.top, w: az.w, date: az.i === ds.length - 1 ? null : ds[az.i] } : null,
-      sim: ds ? { start: ds[sim.start], scale: sim.scale, hold: sim.hold, strategies: sim.strategies } : null,
+      sim: ds ? { start: ds[sim.start], scale: sim.scale, hold: sim.hold, freq: sim.freq, amount: sim.amount, strategies: sim.strategies } : null,
     };
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch { /* storage full or blocked */ }
   }, 300);
@@ -2017,9 +2023,13 @@ function restoreSettings() {
     // Strategy simulator
     const sm = d.sim;
     if (sm && ds) {
+      const f0 = sm.freq || sm.strategies?.[0]?.freq, a0 = sm.amount || sm.strategies?.[0]?.amount;
+      if (FREQS[f0]) sim.freq = f0;
+      if (a0 >= 1) sim.amount = a0;
+      $("sim-freq").value = sim.freq; $("sim-amount").value = sim.amount;
       if (Array.isArray(sm.strategies)) {
         const ok = sm.strategies.filter((x) => x && SIM_TYPES[x.type]);
-        sim.strategies = ok.map((x, k) => ({ amount: 100, freq: "month", sells: [], dest: "reinvest", fill: [], ...SIM_TYPES[x.type].defaults, ...x, color: x.color || SIM_COLORS[k % SIM_COLORS.length] }));
+        sim.strategies = ok.map((x, k) => ({ sells: [], dest: "reinvest", fill: [], ...SIM_TYPES[x.type].defaults, ...x, freq: sim.freq, amount: sim.amount, color: x.color || SIM_COLORS[k % SIM_COLORS.length] }));
         sim.nextColor = sim.strategies.length;
       }
       const si = ds.indexOf(sm.start);
@@ -2039,10 +2049,9 @@ function restoreSettings() {
 function testInSim() {
   const per = state.mode;   // buy once per period, right after it closes
   addStrategy("climbers", { uni: state.uni, grp: state.group, source: per, rule: state.rule, n: state.top, x: state.margin,
-    minRun: state.minRun, sector: state.sector, freq: per === "year" ? "year" : "quarter" });
+    minRun: state.minRun, sector: state.sector });
   const mine = sim.strategies.length - 1;
-  const freq = per === "year" ? "year" : "quarter";   // SPY bought on the same schedule, for a fair comparison
-  if (!sim.strategies.some((x) => x.type === "fixed" && x.ticker.toUpperCase() === "SPY" && (x.freq || "month") === freq && x.amount === 100)) addStrategy("fixed", { ticker: "SPY", freq });
+  if (!sim.strategies.some((x) => x.type === "fixed" && x.ticker.toUpperCase() === "SPY")) addStrategy("fixed", { ticker: "SPY" });
   // start: 10 years ago, or the first month after the index's first period closed (+ the run it needs)
   const ds = DATA.monthly.dates, ps = DATA.universes[state.uni].modes[per].periods;
   const firstEnd = ps[Math.min(ps.length - 1, Math.max(0, state.minRun - 1))].end;
