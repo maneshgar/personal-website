@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Kompass · Behnam Maneshgar</title>
-<!-- source-sha256: 092aee316fcf507930571b873cbe89e0c5f99377e179ef3ca87330d1893741f0 -->
-<!-- source-commit: 6c9351fa9b11bf3b97005d810cd1b9867698dd0e -->
+<!-- source-sha256: c5fdb4ff16e907aaf05435c3cd4d03e14ccbdb175bcdda05fd85b53f0483f058 -->
+<!-- source-commit: 94949f48a60ec0b1952dd0a420ee5ce27110a8ca -->
 <link rel="canonical" href="https://maneshgar.com/journal/kompass/">
 <meta name="description" content="Decision support for stock picking: S&amp;P 500 and Russell 3000 companies ranked by market value, scored and backtested.">
 <meta property="og:type" content="website">
@@ -152,7 +152,7 @@ tr.az-row.hit > td { background: color-mix(in srgb, var(--select) 12%, transpare
 .az-detail div.m span:first-child { min-width: 0; }
 .az-detail div.m span:last-child { white-space: nowrap; }
 .az-detail, .about-bar { position: sticky; left: 24px; max-width: min(100%, calc(100vw - 140px)); box-sizing: border-box; }
-.about-bar { display: flex; align-items: center; gap: 10px; padding: 8px 0 6px 24px; font-size: 12px; color: var(--ink-2); }
+.about-bar { display: flex; align-items: center; gap: 12px; margin: 10px 0 8px 24px; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-left: 4px solid var(--accent); border-radius: 8px; background: var(--surface); font-size: 13px; color: var(--ink-2); }
 .az-detail div.m span:last-child { font-variant-numeric: tabular-nums; color: var(--ink-2); }
 .wt { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
 .wt input { width: 64px; }
@@ -177,8 +177,8 @@ table.lots td, table.lots th { padding: 4px 10px; }
 .fill { flex: 0 0 calc(100% + 100px); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-right: -100px; padding: 0; }
 .fill label.chip { padding: 0 12px; cursor: pointer; gap: 6px; }
 .fill label.chip:has(input:checked) { border-color: var(--ink-2); background: var(--grid); }
-.about-btn { font: inherit; font-size: 12px; padding: 3px 10px; border: 1px solid var(--axis); border-radius: 999px; background: var(--surface); color: var(--ink); cursor: pointer; white-space: nowrap; }
-.about-btn:hover { background: var(--grid); }
+.about-btn { font: inherit; font-size: 13px; font-weight: 600; padding: 7px 14px; border: 1px solid var(--accent); border-radius: 999px; background: var(--accent); color: #fff; cursor: pointer; white-space: nowrap; }
+.about-btn:hover { filter: brightness(1.1); }
 #about-dlg { width: min(720px, 94vw); padding: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--ink); }
 #about-dlg::backdrop { background: rgba(0, 0, 0, 0.35); }
 #about-dlg .hd { display: flex; align-items: baseline; gap: 10px; padding: 16px 20px 10px; border-bottom: 1px solid var(--border); }
@@ -1146,8 +1146,8 @@ function azDetail(r, date) {
    Builds a prompt (what the company is, products, competitors, pros and cons) with what Kompass
    knows about the stock, and opens it in Claude (claude.ai) in a new tab, or copies it. Nothing is
    sent anywhere from this page, and it costs nothing beyond the viewer's own chat plan. */
-const aboutBtn = (t) => `<button type="button" class="about-btn" data-about="${esc(t)}" title="Ask Claude what the company does, its products, competitors, and pros and cons">About ${esc(t)}</button>`;
-const aboutBar = (t) => DATA.companies[t] ? `<div class="about-bar">${aboutBtn(t)}<span>What the company does, its products, competitors, and pros and cons (opens in Claude)</span></div>` : "";
+const aboutBtn = (t) => `<button type="button" class="about-btn" data-about="${esc(t)}" title="Ask Claude what the company does, its products, competitors, and pros and cons">✦ Ask Claude about ${esc(DATA.companies[t] ? name(t) : t)}</button>`;
+const aboutBar = (t) => DATA.companies[t] ? `<div class="about-bar">${aboutBtn(t)}<span><b style="color:var(--ink)">What is it?</b> The company, its products, competitors, and pros and cons of investing, in a new Claude tab.</span></div>` : "";
 function wireAbout(root) {
   root.querySelectorAll("[data-about]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); openAbout(b.dataset.about); }));
 }
