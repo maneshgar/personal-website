@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Kompass · Behnam Maneshgar</title>
-<!-- source-sha256: 492e90b3ef684f294913238c04d112a19975a71d7b7c9be5a9cbcbad0e667d0b -->
-<!-- source-commit: a7ecc087083cc0a104f30966b14a0e01f553731f -->
+<!-- source-sha256: 4463675e206cbb84a067e62325547768e73004908961b911f02241aa748f2b75 -->
+<!-- source-commit: 27d87a81f09d10361b7e2fdecd74a70294fcc1b3 -->
 <link rel="canonical" href="https://maneshgar.com/journal/kompass/">
 <meta name="description" content="Decision support for stock picking: S&amp;P 500 and Russell 3000 companies ranked by market value, scored and backtested.">
 <meta property="og:type" content="website">
@@ -401,7 +401,7 @@ details ul { margin: 8px 0 0; padding-left: 18px; color: var(--ink-2); max-heigh
     <section class="panel" aria-labelledby="sim-title">
       <div class="sim-top">
         <div><h2 id="sim-title">Strategies</h2>
-          <p class="note" style="margin:4px 0 0">Each strategy buys on the first trading day of the start month, then every month, quarter or year until today. Prices include reinvested dividends. Climber strategies only use periods that had already ended on the buy date (Russell 3000 picks start in 2020). A buy date with nothing to buy is held as cash, unless you tick funds under "If nothing to buy", which then get that buy split evenly; those fund purchases are never sold by the sell rules. Sell rules are optional and are checked at the start of every month, using only prices and ranks known that day; hover a rule for details. A company sold for a rank fall, a loss or a trailing stop is not bought again until another period has closed.</p></div>
+          <p class="note" style="margin:4px 0 0">Each strategy buys on the first trading day of the start month, then every month, quarter or year until today. Prices include reinvested dividends. Climber strategies only use periods that had already ended on the buy date (Russell 3000 picks start in 2020). A buy date with nothing to buy is held as cash, unless you tick funds under "If nothing to buy", which then get that buy split evenly; those fund purchases are never sold by the sell rules. Sell rules are optional and are checked at the start of every month, using only prices and ranks known that day; hover a rule for details. A price rule also stops new buys while it holds; if sale money goes into a fund, those buys go into that fund too. A company sold for a rank fall, a loss or a trailing stop is not bought again until another period has closed.</p></div>
         <div class="controls">
           <label class="field"><span>Start</span><select id="sim-start"></select></label>
           <label class="field" title="Every strategy buys on the same schedule"><span>Buy every</span><select id="sim-freq"><option value="month">Month</option><option value="quarter">Quarter</option><option value="year">Year</option></select></label>
@@ -1434,7 +1434,7 @@ function simulate(s, i0) {
   const rankMd = U[s.type === "climbers" ? s.source : "quarter"] || U.quarter || U.year;
   const raw = (t, i) => DATA.monthly.prices[t]?.[i];
   const lots = {}, peak = {}, blocked = {};
-  let idle = 0, pending = 0, invested = 0, skipped = 0, filled = 0;
+  let idle = 0, pending = 0, invested = 0, skipped = 0, filled = 0, redirected = 0;
   const fill = fillOf(s);
   const saleDays = new Set(); // one sale = one company sold on one date
   const flows = [], series = [];
@@ -1456,6 +1456,9 @@ function simulate(s, i0) {
     return blocked[t] == null || blocked[t] !== lastClosedPeriod(rankMd, dates[i]);
   };
   const pickNow = (i) => [...new Set(type.picks(s, dates[i]))].filter((t) => raw(t, i) > 0 && buyOk(t, i));
+  // the picks exist but the sell rules forbid buying them now (e.g. price below its average)
+  const ruleBlocked = (i) => { const ps = [...new Set(type.picks(s, dates[i]))].filter((t) => raw(t, i) > 0); return ps.length > 0 && !ps.some((t) => buyOk(t, i)); };
+  const destFund = dest !== "reinvest" && dest !== "cash" ? dest : null;
   const buy = (t, i, amt, why, parked) => {
     const price = raw(t, i), u = amt / price;
     if (!openLots(t).length && !parked) peak[t] = price;
@@ -1521,6 +1524,9 @@ function simulate(s, i0) {
           const why = (type.reason ? type.reason(s, dates[i], t) : "") + (fromSale ? (amt ? " (incl. sale money)" : " (sale money)") : "");
           buy(t, i, total / picks.length, why.trim());
         }
+      } else if (isBuy && destFund && raw(destFund, i) > 0 && ruleBlocked(i)) {
+        // blocked by a sell rule: the regular buy goes where sale money goes
+        buy(destFund, i, amt, "Buy blocked by the sell rules", true); redirected++;
       } else if (isBuy) {
         const funds = fill.filter((t) => raw(t, i) > 0);
         if (funds.length) { for (const t of funds) buy(t, i, amt / funds.length, "Nothing to buy", true); filled++; }
@@ -1542,7 +1548,7 @@ function simulate(s, i0) {
       stale: openU > 0 && ff && ff.lastIdx < last ? dates[ff.lastIdx] : null,
       lots: ls.map((l) => ({ ...l, value: l.sold ? l.sold.got : l.units * now })) };
   }).sort((a, b) => (b.held - a.held) || (b.value + b.got) - (a.value + a.got));
-  return { series, invested: final.invested, value: final.value, cash: idle + pending, skipped, filled, sales: saleDays.size, holdings, irr: xirr(flows) };
+  return { series, invested: final.invested, value: final.value, cash: idle + pending, skipped, filled, redirected, sales: saleDays.size, holdings, irr: xirr(flows) };
 }
 function xirr(flows) {
   if (flows.length < 2) return null;
@@ -1631,7 +1637,7 @@ function runSim() {
   $("sim-tbl").innerHTML = `<thead><tr><th>Strategy</th><th class="n">Invested</th><th class="n">Value now</th><th class="n">Profit</th><th class="n">Total return</th><th class="n">Per year</th><th class="n">Companies</th></tr></thead><tbody>` +
     results.map((r) => r.error
       ? `<tr><td><span class="swatch" style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${r.s.color};margin-right:8px"></span>${esc(describeAll(r.s))}</td><td colspan="6" class="note">${esc(r.error)}</td></tr>`
-      : `<tr><td style="white-space:normal;min-width:240px"><span class="swatch" style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${r.s.color};margin-right:8px"></span>${esc(describeAll(r.s))}${r.skipped ? ` <span class="flag" title="Buy dates with nothing to buy were held as cash">${r.skipped} buys held as cash</span>` : ""}${r.filled ? ` <span class="pill" title="Buy dates with nothing to buy, put into the ticked funds instead">${r.filled} buys into ${fillOf(r.s).join(" + ")}</span>` : ""}${r.sales ? ` <span class="pill" title="Times a company was sold by the sell rules">${r.sales} sales</span>` : ""}</td>
+      : `<tr><td style="white-space:normal;min-width:240px"><span class="swatch" style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${r.s.color};margin-right:8px"></span>${esc(describeAll(r.s))}${r.skipped ? ` <span class="flag" title="Buy dates with nothing to buy were held as cash">${r.skipped} buys held as cash</span>` : ""}${r.filled ? ` <span class="pill" title="Buy dates with nothing to buy, put into the ticked funds instead">${r.filled} buys into ${fillOf(r.s).join(" + ")}</span>` : ""}${r.redirected ? ` <span class="pill" title="Buy dates on which the sell rules did not allow buying (for example the price was below its average), so the regular amount went into the sale-money fund">${r.redirected} buys into ${esc(r.s.dest)} while blocked</span>` : ""}${r.sales ? ` <span class="pill" title="Times a company was sold by the sell rules">${r.sales} sales</span>` : ""}</td>
         <td class="n">${money(r.invested)}</td><td class="n"><b>${money(r.value)}</b></td>
         <td class="n ${r.value >= r.invested ? "up" : "down"}">${money(r.value - r.invested)}</td>
         <td class="n">${pct(r.invested ? r.value / r.invested - 1 : null)}</td><td class="n" title="Money-weighted (internal rate of return)">${pct(r.irr)}</td>
