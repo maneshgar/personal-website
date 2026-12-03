@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Kompass · Behnam Maneshgar</title>
-<!-- source-sha256: 4463675e206cbb84a067e62325547768e73004908961b911f02241aa748f2b75 -->
-<!-- source-commit: 27d87a81f09d10361b7e2fdecd74a70294fcc1b3 -->
+<!-- source-sha256: 275aec9e9208bd9f802c81cfb87470345b74dfc1869aea315275f97805711eb5 -->
+<!-- source-commit: a2e9fa0d8ac0dd100508e6ff7285bb7b521ee67d -->
 <link rel="canonical" href="https://maneshgar.com/journal/kompass/">
 <meta name="description" content="Decision support for stock picking: S&amp;P 500 and Russell 3000 companies ranked by market value, scored and backtested.">
 <meta property="og:type" content="website">
@@ -185,6 +185,7 @@ table.lots td, table.lots th { padding: 4px 10px; }
 .fill label.chip:has(input:checked) { border-color: var(--ink-2); background: var(--grid); }
 .about-btn { font: inherit; font-size: 13px; font-weight: 600; padding: 7px 14px; border: 1px solid var(--accent); border-radius: 999px; background: var(--accent); color: #fff; cursor: pointer; white-space: nowrap; }
 .about-btn:hover { filter: brightness(1.1); }
+.strat[data-type="switch"] .sells, .strat[data-type="switch"] .fill { display: none; }
 .reset-btn { font-size: 12px !important; color: var(--ink-2) !important; align-self: center; }
 .roll-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-bottom: 10px; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
@@ -1338,8 +1339,8 @@ const SELL_RULES = {
 };
 const DESTS = [["reinvest", "Current picks"], ["cash", "Cash"], ["SPY", "SPY"], ["QQQ", "QQQ"], ["TQQQ", "TQQQ (3× Nasdaq-100)"], ["SPXL", "SPXL (3× S&P 500)"]];
 const FILL_FUNDS = ["SPY", "QQQ", "QLD", "TQQQ", "SPXL", "RSP"];
-const fillOf = (s) => s.type === "fixed" ? [] : (s.fill || []).filter((t) => DATA.monthly?.prices[t]);
-const sellsOf = (s) => (s.sells || []).filter((r) => SELL_RULES[r.k] && (!SELL_RULES[r.k].applies || SELL_RULES[r.k].applies(s)));
+const fillOf = (s) => s.type === "fixed" || s.type === "switch" ? [] : (s.fill || []).filter((t) => DATA.monthly?.prices[t]);
+const sellsOf = (s) => s.type === "switch" ? [] : (s.sells || []).filter((r) => SELL_RULES[r.k] && (!SELL_RULES[r.k].applies || SELL_RULES[r.k].applies(s)));
 const describeAll = (s) => {
   const fill = fillOf(s), base = SIM_TYPES[s.type].describe(s) + (fill.length ? `; when there is nothing to buy, ${fill.join(" + ")}` : ""), rules = sellsOf(s);
   if (!rules.length) return base;
@@ -1377,6 +1378,83 @@ function inIndex(t, date, uni = "sp500") {
   return _mem.get(mk).has(j);
 }
 const _simRuns = {};
+/* Switch: buy every period, and move the WHOLE portfolio between a calm fund and a leveraged one
+   depending on how far the signal (QQQ) trades above its long moving average. */
+const fundOpts = () => FILL_FUNDS.filter((t) => DATA.monthly?.prices[t]).map((t) => [t, t]);
+SIM_TYPES.switch = {
+  label: "Switch QQQ ↔ TQQQ",
+  defaults: { sig: "QQQ", ma: 60, hi: 60, lo: 40, calm: "QQQ", lev: "TQQQ" },
+  fields: [
+    { key: "sig", label: "Signal", type: "select", options: fundOpts, title: "The fund whose price is compared with its moving average" },
+    { key: "ma", label: "Average (months)", type: "number", min: 6, max: 120, title: "Length of the moving average, in months (60 = 5 years)" },
+    { key: "hi", label: "Calm when ≥ % above", type: "number", min: -50, max: 300, title: "When the signal is at least this far above its average, the whole portfolio moves into the calm fund" },
+    { key: "calm", label: "Calm fund", type: "select", options: fundOpts },
+    { key: "lo", label: "Leveraged when ≤ % above", type: "number", min: -50, max: 300, title: "When the signal is this far above its average or less, the whole portfolio moves into the leveraged fund. In between the two thresholds it keeps what it holds." },
+    { key: "lev", label: "Leveraged fund", type: "select", options: fundOpts },
+  ],
+  picks: () => [],
+  describe: (s) => `$${s.amount}/${every(s)}; whole portfolio in ${s.calm} when ${s.sig} is ${s.hi}%+ above its ${s.ma}-month average, in ${s.lev} when ${s.lo}% or less above`,
+};
+// how far the signal is above its n-month average on month i (null without enough history)
+function maGap(t, i, n) {
+  if (i - n + 1 < 0) return null;
+  const P = DATA.monthly.prices[t]; let sum = 0;
+  for (let j = i - n + 1; j <= i; j++) { if (!(P?.[j] > 0)) return null; sum += P[j]; }
+  return P[i] / (sum / n) - 1;
+}
+function simulateSwitch(s, i0) {
+  const dates = DATA.monthly.dates, last = dates.length - 1;
+  const finalIsBuy = dates[last].slice(0, 7) !== dates[last - 1].slice(0, 7);
+  const step = FREQS[s.freq || "month"][0], mon = (d) => +d.slice(0, 4) * 12 + +d.slice(5, 7), m0 = mon(dates[i0]);
+  const raw = (t, i) => DATA.monthly.prices[t]?.[i];
+  const hi = (+s.hi) / 100, lo = Math.min(+s.lo, +s.hi) / 100, fundOf = (m) => (m === "lev" ? s.lev : s.calm);
+  const lots = {}, flows = [], series = [];
+  let mode = null, idle = 0, invested = 0, skipped = 0, switches = 0, g = null;
+  const buy = (t, i, amt, why) => { const price = raw(t, i); (lots[t] = lots[t] || []).push({ d: dates[i], price, amt, units: amt / price, why }); };
+  const gapTxt = (x) => `${s.sig} ${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(0)}% vs its ${s.ma}-month average`;
+  for (let i = i0; i <= last; i++) {
+    const act = i < last || finalIsBuy;
+    if (act) {
+      g = maGap(s.sig, i, +s.ma);
+      // in between the thresholds, keep the current fund; before there is a signal, hold the calm fund
+      const want = g == null ? (mode || "calm") : g >= hi ? "calm" : g <= lo ? "lev" : (mode || (g >= (hi + lo) / 2 ? "calm" : "lev"));
+      if (mode && want !== mode) {
+        const from = fundOf(mode), to = fundOf(want);
+        if (from !== to && raw(to, i) > 0) {
+          let got = 0;
+          for (const l of lots[from] || []) if (!l.sold) {
+            const price = ffPrices(from)?.[i] || 0, v = l.units * price;
+            l.sold = { d: dates[i], price, why: `Switched to ${to}: ${gapTxt(g)}`, got: v }; got += v;
+          }
+          if (got > 0) { buy(to, i, got, `Switched from ${from}: ${gapTxt(g)}`); switches++; }
+        }
+      }
+      if (!mode || want === mode || raw(fundOf(want), i) > 0) mode = want;
+      const isBuy = (mon(dates[i]) - m0) % step === 0;
+      if (isBuy) {
+        const amt = +s.amount || 0, t = fundOf(mode);
+        if (raw(t, i) > 0) buy(t, i, amt, g == null ? `Not enough history for the ${s.ma}-month average yet` : gapTxt(g));
+        else { idle += amt; skipped++; }
+        invested += amt; flows.push([dates[i], -amt]);
+      }
+    }
+    let value = idle;
+    for (const t in lots) { const ff = ffPrices(t)?.[i] || 0; for (const l of lots[t]) if (!l.sold) value += l.units * ff; }
+    series.push({ i, value, invested });
+  }
+  const final = series[series.length - 1];
+  flows.push([dates[last], final.value]);
+  const holdings = Object.keys(lots).map((t) => {
+    const ff = ffPrices(t), now = ff?.[last] || 0, ls = lots[t];
+    const openU = ls.filter((l) => !l.sold).reduce((a, l) => a + l.units, 0);
+    return { t, buys: ls.length, cost: ls.reduce((a, l) => a + l.amt, 0), value: openU * now,
+      got: ls.reduce((a, l) => a + (l.sold ? l.sold.got : 0), 0), held: openU > 0, stale: null,
+      lots: ls.map((l) => ({ ...l, value: l.sold ? l.sold.got : l.units * now })) };
+  });
+  const now = g == null ? "" : `now in ${fundOf(mode)}: ${gapTxt(g)}`;
+  return { series, invested: final.invested, value: final.value, cash: idle, skipped, filled: 0, redirected: 0, sales: 0, switches, now, holdings, irr: xirr(flows) };
+}
+
 function streakRuns(s, n) {
   const key = `${s.uni || "sp500"}|${s.grp || ""}|${s.source}|${n}`;
   if (_simRuns[key]) return _simRuns[key];
@@ -1423,6 +1501,7 @@ function ffPrices(t) {
 }
 
 function simulate(s, i0) {
+  if (s.type === "switch") return simulateSwitch(s, i0);
   const dates = DATA.monthly.dates, last = dates.length - 1, type = SIM_TYPES[s.type];
   // the final date is a valuation date only, unless it is itself the first trading day of a month
   const finalIsBuy = dates[last].slice(0, 7) !== dates[last - 1].slice(0, 7);
@@ -1567,7 +1646,7 @@ function drawStrategies() {
   box.innerHTML = "";
   sim.strategies.forEach((s, k) => {
     const type = SIM_TYPES[s.type], card = document.createElement("div");
-    card.className = "strat";
+    card.className = "strat"; card.dataset.type = s.type;
     const fieldHtml = type.fields.filter((f) => !f.show || f.show(s)).map((f) => {
       const id = `sf-${k}-${f.key}`, label = typeof f.label === "function" ? f.label(s) : f.label;
       const input = f.type === "select"
@@ -1602,7 +1681,7 @@ function drawStrategies() {
       else if (key === "uni" || key === "grp") { s[key] = inp.value; _azCache.clear(); if (key === "uni" && inp.value !== "russell3000") s.grp = ""; drawStrategies(); }
       else {
         if (inp.type === "number") {
-          const mn = inp.min === "" ? 1 : +inp.min, v = parseInt(inp.value, 10);
+          const mn = inp.min === "" ? 1 : +inp.min, v = parseInt(inp.value, 10);   // min can be negative (switch thresholds)
           s[key] = Math.min(inp.max === "" ? Infinity : +inp.max, Math.max(mn, isNaN(v) ? mn : v)); inp.value = s[key];
         } else s[key] = inp.value.trim();
         if (type.fields.some((f) => f.show)) drawStrategies();
@@ -1637,7 +1716,7 @@ function runSim() {
   $("sim-tbl").innerHTML = `<thead><tr><th>Strategy</th><th class="n">Invested</th><th class="n">Value now</th><th class="n">Profit</th><th class="n">Total return</th><th class="n">Per year</th><th class="n">Companies</th></tr></thead><tbody>` +
     results.map((r) => r.error
       ? `<tr><td><span class="swatch" style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${r.s.color};margin-right:8px"></span>${esc(describeAll(r.s))}</td><td colspan="6" class="note">${esc(r.error)}</td></tr>`
-      : `<tr><td style="white-space:normal;min-width:240px"><span class="swatch" style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${r.s.color};margin-right:8px"></span>${esc(describeAll(r.s))}${r.skipped ? ` <span class="flag" title="Buy dates with nothing to buy were held as cash">${r.skipped} buys held as cash</span>` : ""}${r.filled ? ` <span class="pill" title="Buy dates with nothing to buy, put into the ticked funds instead">${r.filled} buys into ${fillOf(r.s).join(" + ")}</span>` : ""}${r.redirected ? ` <span class="pill" title="Buy dates on which the sell rules did not allow buying (for example the price was below its average), so the regular amount went into the sale-money fund">${r.redirected} buys into ${esc(r.s.dest)} while blocked</span>` : ""}${r.sales ? ` <span class="pill" title="Times a company was sold by the sell rules">${r.sales} sales</span>` : ""}</td>
+      : `<tr><td style="white-space:normal;min-width:240px"><span class="swatch" style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${r.s.color};margin-right:8px"></span>${esc(describeAll(r.s))}${r.skipped ? ` <span class="flag" title="Buy dates with nothing to buy were held as cash">${r.skipped} buys held as cash</span>` : ""}${r.filled ? ` <span class="pill" title="Buy dates with nothing to buy, put into the ticked funds instead">${r.filled} buys into ${fillOf(r.s).join(" + ")}</span>` : ""}${r.redirected ? ` <span class="pill" title="Buy dates on which the sell rules did not allow buying (for example the price was below its average), so the regular amount went into the sale-money fund">${r.redirected} buys into ${esc(r.s.dest)} while blocked</span>` : ""}${r.sales ? ` <span class="pill" title="Times a company was sold by the sell rules">${r.sales} sales</span>` : ""}${r.switches != null ? ` <span class="pill" title="Times the whole portfolio moved between the two funds">${r.switches} switch${r.switches === 1 ? "" : "es"}</span>` : ""}${r.now ? ` <span class="pill" title="Where the portfolio is today and why">${esc(r.now)}</span>` : ""}</td>
         <td class="n">${money(r.invested)}</td><td class="n"><b>${money(r.value)}</b></td>
         <td class="n ${r.value >= r.invested ? "up" : "down"}">${money(r.value - r.invested)}</td>
         <td class="n">${pct(r.invested ? r.value / r.invested - 1 : null)}</td><td class="n" title="Money-weighted (internal rate of return)">${pct(r.irr)}</td>
