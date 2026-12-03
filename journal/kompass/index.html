@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Kompass · Behnam Maneshgar</title>
-<!-- source-sha256: c5fdb4ff16e907aaf05435c3cd4d03e14ccbdb175bcdda05fd85b53f0483f058 -->
-<!-- source-commit: 94949f48a60ec0b1952dd0a420ee5ce27110a8ca -->
+<!-- source-sha256: 2d0aa45550cd39a5d1def0f4bff07de5ee7b55f360bbfdb7f434570bc490297a -->
+<!-- source-commit: b64cace08d25edb09c51fc3c015a7ae4fc8ca319 -->
 <link rel="canonical" href="https://maneshgar.com/journal/kompass/">
 <meta name="description" content="Decision support for stock picking: S&amp;P 500 and Russell 3000 companies ranked by market value, scored and backtested.">
 <meta property="og:type" content="website">
@@ -332,6 +332,7 @@ details ul { margin: 8px 0 0; padding-left: 18px; color: var(--ink-2); max-heigh
     </div>
     <label class="field" id="margin-field"><span>Places gained</span><input id="margin" type="number" min="1" max="3000" step="5"></label>
     <label class="field" id="top-field" hidden><span>Show top</span><input id="top" type="number" min="1" max="200" step="5"></label>
+    <label class="field" id="minrun-field" title="Also require the company to have held or improved its rank in each of the periods just before this one. 1 = only this period counts."><span id="minrun-label">Years in a row (at least)</span><input id="minrun" type="number" min="1" max="20" step="1" value="1"></label>
     <label class="field" id="streak-field" hidden><span id="streak-label">Periods in a row</span><input id="streak" type="number" min="2" max="20" step="1"></label>
     <label class="field" id="sector-field"><span>Sector</span><select id="sector"><option value="">All sectors</option></select></label>
   </section>
@@ -477,7 +478,7 @@ const sector = (t) => (DATA.companies[t] || [t, "Unknown"])[1];
 
 DATA.modes = DATA.universes.sp500.modes;
 const uniLabel = (u = state.uni) => DATA.universes[u].label;
-const state = { uni: "sp500", group: "", analysis: "climb", finder: "climb", streak: { ...(DATA.streak || { year: 3, quarter: 4 }) }, sSort: ["gained", -1], mode: DATA.modes.year ? "year" : "quarter", idx: 0, margin: 50, rule: DATA.select || "margin", top: DATA.top_n || 20, sector: "", selected: null, sort: ["gained", -1] };
+const state = { uni: "sp500", group: "", analysis: "climb", finder: "climb", streak: { ...(DATA.streak || { year: 3, quarter: 4 }) }, sSort: ["gained", -1], mode: DATA.modes.year ? "year" : "quarter", idx: 0, margin: 50, rule: DATA.select || "margin", top: DATA.top_n || 20, sector: "", selected: null, sort: ["gained", -1], minRun: 1 };
 
 function el(tag, attrs = {}, parent) {
   const e = document.createElementNS(NS, tag);
@@ -509,15 +510,18 @@ const passes = (r) => (!state.sector || r.sec === state.sector) && (!state.group
 // Climbers of a period under the current rule: gained >= margin, or the N biggest gains (after the sector filter).
 const _cl = new WeakMap();
 function climbers(p) {
-  const key = `${state.rule}|${state.margin}|${state.top}|${state.sector}|${state.group}`;
+  const key = `${state.rule}|${state.margin}|${state.top}|${state.sector}|${state.group}|${state.minRun}`;
   const hit = _cl.get(p); if (hit && hit.key === key) return hit.set;
-  let rows = rowsOf(p).filter(passes);
+  let rows = rowsOf(p).filter((r) => passes(r) && runOk(r, p));
   rows = state.rule === "top"
     ? rows.filter((r) => r.gained > 0).sort((a, b) => b.gained - a.gained).slice(0, state.top)
     : rows.filter((r) => r.gained >= state.margin);
   const set = new Set(rows.map((r) => r.t)); _cl.set(p, { key, set }); return set;
 }
 const isClimber = (r, p = period()) => climbers(p).has(r.t);
+// periods in a row (ending with p) in which the company held or improved its rank
+const runOf = (t, p = period()) => runs()[mode().periods.indexOf(p)]?.get(t)?.k || 0;
+const runOk = (r, p) => state.minRun <= 1 || runOf(r.t, p) >= state.minRun;
 const ruleText = () => state.rule === "top" ? `Top ${state.top} climbers` : `Climbed ≥ ${state.margin} places`;
 
 /* Consistent climbers: end rank <= start rank in each of the last N periods, N in a row. */
@@ -559,7 +563,7 @@ function drawOverview() {
   const W = Math.max(320, box.clientWidth), H = 150, m = { l: 32, r: 8, t: 18, b: 24 };
   const steady = state.analysis === "steady", top = !steady && state.rule === "top";
   $("ov-title").textContent = steady ? `Consistent climbers per period (${steadyN()} ${unit(steadyN())} in a row)` : top ? "Biggest climb per period" : "Climbers per period";
-  const counts = periods.map((p, i) => steady ? steadyList(i).length : top ? Math.max(0, ...rowsOf(p).filter(passes).map((r) => r.gained)) : climbers(p).size);
+  const counts = periods.map((p, i) => steady ? steadyList(i).length : top ? Math.max(0, ...rowsOf(p).filter((r) => passes(r) && runOk(r, p)).map((r) => r.gained)) : climbers(p).size);
   const max = Math.max(4, ...counts), step = niceStep(max / 3);
   const yTop = Math.ceil(max / step) * step;
   const svg = svgRoot(box, W, H);
@@ -607,7 +611,7 @@ function drawStats() {
   $("stats").innerHTML = [
     state.rule === "top"
       ? [cl.length ? `+${cut}` : "–", `places needed to make the top ${state.top}${state.sector ? ` (${state.sector})` : ""}`]
-      : [cl.length, `climbed ≥ ${state.margin} places${state.sector ? ` (${state.sector})` : ""}`],
+      : [cl.length, `climbed ≥ ${state.margin} places${state.minRun > 1 ? `, ${state.minRun} ${unit(state.minRun)} in a row` : ""}${state.sector ? ` (${state.sector})` : ""}`],
     [best ? `${best.t} +${best.gained}` : "–", best ? `biggest climb: ${esc(name(best.t))}` : "no climbers at this margin"],
     [p.new.length, "joined the index during the period"],
     [`${cov}%`, `of members ranked (${p.ranked[0]} at start, ${p.ranked[1]} at end)`],
@@ -778,12 +782,13 @@ function tipHtml(r) {
 
 /* ---------- climbers table ---------- */
 const COLS = [
-  ["co", "Company", (r) => name(r.t)], ["gained", "Gained", (r) => r.gained, 1], ["s", "Start", (r) => r.s, 1],
+  ["co", "Company", (r) => name(r.t)], ["gained", "Gained", (r) => r.gained, 1], ["k", "In a row", (r) => r.k, 1], ["s", "Start", (r) => r.s, 1],
   ["e", "End", (r) => r.e, 1], ["me", "Market value", (r) => r.me ?? -1, 1],
   ["pc", "Price", (r) => r.pc ?? -1e9, 1], ["sec", "Sector", (r) => r.sec],
 ];
 function drawTable() {
   const rows = rowsOf(period()).filter((r) => isClimber(r));
+  for (const r of rows) r.k = runOf(r.t);
   const [key, dir] = state.sort, col = COLS.find((c) => c[0] === key);
   rows.sort((a, b) => { const va = col[2](a), vb = col[2](b); return (va > vb ? 1 : va < vb ? -1 : 0) * dir; });
   $("tbl-title").textContent = `Climbers (${rows.length})`;
@@ -791,10 +796,10 @@ function drawTable() {
     `<th class="${n ? "n" : ""}" aria-sort="${k === key ? (dir > 0 ? "ascending" : "descending") : "none"}"><button type="button" data-k="${k}">${label}${k === key ? (dir > 0 ? " ↑" : " ↓") : ""}</button></th>`).join("")}<th></th></tr></thead>`;
   const body = rows.length ? rows.map((r) => `<tr tabindex="0" data-t="${esc(r.t)}" aria-selected="${r.t === state.selected}">
       <td><span class="co" title="${esc(name(r.t))}">${esc(name(r.t))}</span><span class="tk">${esc(r.t)}</span></td>
-      <td class="n up">+${r.gained}</td><td class="n">${r.s}</td><td class="n">${r.e}</td>
+      <td class="n up">+${r.gained}</td><td class="n" title="${state.mode === "year" ? "Years" : "Quarters"} in a row, up to this one, in which it held or improved its rank">${r.k}</td><td class="n">${r.s}</td><td class="n">${r.e}</td>
       <td class="n">${fmtB(r.ms)} → ${fmtB(r.me)}</td><td class="n ${r.pc >= 0 ? "up" : "down"}">${fmtPct(r.pc)}</td>
       <td>${esc(r.sec)}</td><td>${r.chk ? `<span class="flag" title="${esc(r.chk)}">check</span>` : ""}</td></tr>`).join("")
-    : `<tr><td colspan="8" class="empty">${state.rule === "top" ? "No company improved its rank" : `No company climbed ${state.margin}+ places`}${state.sector ? " in this sector" : ""}.${state.rule === "top" ? "" : " Try a lower number."}</td></tr>`;
+    : `<tr><td colspan="9" class="empty">${state.rule === "top" ? "No company improved its rank" : `No company climbed ${state.margin}+ places`}${state.minRun > 1 ? ` with ${state.minRun} ${unit(state.minRun)} in a row` : ""}${state.sector ? " in this sector" : ""}.${state.rule === "top" ? "" : " Try a lower number."}</td></tr>`;
   $("tbl").innerHTML = head + `<tbody>${body}</tbody>`;
   $("tbl").querySelectorAll("th button").forEach((b) => b.addEventListener("click", () => {
     const k = b.dataset.k; state.sort = [k, state.sort[0] === k ? -state.sort[1] : (k === "co" || k === "sec" ? 1 : -1)]; drawTable();
@@ -1808,7 +1813,7 @@ function render() {
   if (azOn) { $("climb-view").hidden = $("steady-view").hidden = true; drawAnalyzer(); return; }
   if (simOn) {
     $("climb-view").hidden = $("steady-view").hidden = true;
-    for (const id of ["rule-field", "margin-field", "top-field", "streak-field"]) $(id).hidden = true;
+    for (const id of ["rule-field", "margin-field", "top-field", "streak-field", "minrun-field"]) $(id).hidden = true;
     runSim(); return;
   }
   $("period").value = state.idx;
@@ -1816,6 +1821,8 @@ function render() {
   $("climb-view").hidden = steady; $("steady-view").hidden = !steady;
   $("rule-field").hidden = steady; $("margin-field").hidden = steady || state.rule !== "margin"; $("top-field").hidden = steady || state.rule !== "top";
   $("streak-field").hidden = !steady; $("streak").value = steadyN();
+  $("minrun-field").hidden = steady; $("minrun").value = state.minRun;
+  $("minrun-label").textContent = state.mode === "year" ? "Years in a row (at least)" : "Quarters in a row (at least)";
   $("streak-label").textContent = state.mode === "year" ? "Years in a row" : "Quarters in a row";
   $("showing-label").textContent = steady ? "Window ends" : "Showing";
   const cands = steady ? steadyList() : rowsOf(period()).filter((r) => isClimber(r));
@@ -1859,6 +1866,7 @@ function init() {
     render();
   };
   $("rule-margin").addEventListener("click", () => setRule("margin"));
+  $("minrun").addEventListener("input", (e) => { const v = parseInt(e.target.value, 10); if (v >= 1 && v <= 40) { state.minRun = v; render(); } });
   $("rule-top").addEventListener("click", () => setRule("top"));
   $("top").value = state.top;
   $("top").addEventListener("input", (e) => { const v = parseInt(e.target.value, 10); if (v > 0) { state.top = v; render(); } });
