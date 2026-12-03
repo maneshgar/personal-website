@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Kompass · Behnam Maneshgar</title>
-<!-- source-sha256: 77f52133b88e64e891e1a6148caff7fefc1d474ad3d27389b67243477c939777 -->
-<!-- source-commit: bc48e9f14b548a29d8e01a1164042dc5475955b3 -->
+<!-- source-sha256: 092aee316fcf507930571b873cbe89e0c5f99377e179ef3ca87330d1893741f0 -->
+<!-- source-commit: 6c9351fa9b11bf3b97005d810cd1b9867698dd0e -->
 <link rel="canonical" href="https://maneshgar.com/journal/kompass/">
 <meta name="description" content="Decision support for stock picking: S&amp;P 500 and Russell 3000 companies ranked by market value, scored and backtested.">
 <meta property="og:type" content="website">
@@ -149,6 +149,10 @@ tr.az-row.hit > td { background: color-mix(in srgb, var(--select) 12%, transpare
 .az-detail { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px 24px; padding: 6px 0 10px 24px; font-size: 12px; }
 .az-detail h4 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); }
 .az-detail div.m { display: flex; justify-content: space-between; gap: 12px; }
+.az-detail div.m span:first-child { min-width: 0; }
+.az-detail div.m span:last-child { white-space: nowrap; }
+.az-detail, .about-bar { position: sticky; left: 24px; max-width: min(100%, calc(100vw - 140px)); box-sizing: border-box; }
+.about-bar { display: flex; align-items: center; gap: 10px; padding: 8px 0 6px 24px; font-size: 12px; color: var(--ink-2); }
 .az-detail div.m span:last-child { font-variant-numeric: tabular-nums; color: var(--ink-2); }
 .wt { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
 .wt input { width: 64px; }
@@ -173,6 +177,17 @@ table.lots td, table.lots th { padding: 4px 10px; }
 .fill { flex: 0 0 calc(100% + 100px); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-right: -100px; padding: 0; }
 .fill label.chip { padding: 0 12px; cursor: pointer; gap: 6px; }
 .fill label.chip:has(input:checked) { border-color: var(--ink-2); background: var(--grid); }
+.about-btn { font: inherit; font-size: 12px; padding: 3px 10px; border: 1px solid var(--axis); border-radius: 999px; background: var(--surface); color: var(--ink); cursor: pointer; white-space: nowrap; }
+.about-btn:hover { background: var(--grid); }
+#about-dlg { width: min(720px, 94vw); padding: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--ink); }
+#about-dlg::backdrop { background: rgba(0, 0, 0, 0.35); }
+#about-dlg .hd { display: flex; align-items: baseline; gap: 10px; padding: 16px 20px 10px; border-bottom: 1px solid var(--border); }
+#about-dlg .hd h3 { margin: 0; font-size: 17px; }
+#about-dlg .hd .tk { color: var(--ink-2); }
+#about-dlg .bd { padding: 12px 20px 18px; display: grid; gap: 10px; font-size: 13px; }
+#about-dlg textarea { width: 100%; height: 300px; box-sizing: border-box; font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 10px; border: 1px solid var(--axis); border-radius: 8px; background: var(--bg, var(--surface)); color: var(--ink); resize: vertical; }
+#about-dlg .acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#about-dlg .acts .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .dest { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; font-size: 13px; color: var(--ink-2); }
 .pill { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 9px; background: var(--grid); color: var(--ink-2); margin-right: 4px; }
 tr.sold > td { color: var(--ink-2); }
@@ -399,9 +414,10 @@ details ul { margin: 8px 0 0; padding-left: 18px; color: var(--ink-2); max-heigh
     </section>
     <section class="panel" aria-labelledby="simchart-title">
       <div class="panel-head"><h2 id="simchart-title">Portfolio value</h2>
-        <div class="seg" role="group" aria-label="Value axis scale">
+        <div class="seg" role="group" aria-label="Chart scale">
           <button id="scale-lin" type="button" aria-pressed="true">Linear</button>
           <button id="scale-log" type="button" aria-pressed="false">Log</button>
+          <button id="scale-pct" type="button" aria-pressed="false" title="Total return so far: value divided by the money invested up to that date, minus 1">%</button>
         </div></div>
       <div id="sim-chart"></div>
       <div class="legend" id="sim-legend"></div>
@@ -431,6 +447,20 @@ details ul { margin: 8px 0 0; padding-left: 18px; color: var(--ink-2); max-heigh
   </div>
   <p class="note" id="footer"></p>
 </main>
+<dialog id="about-dlg" aria-labelledby="about-title">
+  <div class="hd"><h3 id="about-title"></h3><span class="tk" id="about-tk"></span></div>
+  <div class="bd">
+    <p class="note" style="margin:0">Opens Claude in a new tab with these questions filled in, plus what Kompass knows about the stock. Edit the text first if you like, or copy it into any AI chat.</p>
+    <textarea id="about-prompt" aria-label="Prompt" spellcheck="false"></textarea>
+    <div class="acts">
+      <button class="btn primary" type="button" id="about-open">Open in Claude</button>
+      <button class="btn" type="button" id="about-copy">Copy prompt</button>
+      <span class="note" id="about-msg" style="margin:0"></span>
+      <span style="flex:1"></span>
+      <button class="btn" type="button" id="about-close">Close</button>
+    </div>
+  </div>
+</dialog>
 <div class="tip" id="tip" hidden></div>
 
 <script>
@@ -1012,6 +1042,7 @@ function scoreAll(uni, grp, i, w = az.w) {
 }
 
 function initAnalyzer() {
+  initAbout();
   if (!DATA.monthly) return;
   $("az-uni").innerHTML = Object.entries(DATA.universes).map(([u, x]) => `<button type="button" data-u="${u}" aria-pressed="${u === az.uni}">${esc(x.label)}</button>`).join("");
   for (const b of $("az-uni").children) b.addEventListener("click", () => {
@@ -1091,8 +1122,9 @@ function drawAnalyzer() {
     (shown.length ? shown.map((r, j) => {
       const open = az.open.has(r.t);
       return `<tr class="az-row${r === hit ? " hit" : ""}" data-t="${esc(r.t)}" tabindex="0" aria-expanded="${open}">${cells(r, r === hit && j >= az.top ? rows.indexOf(r) : j)}</tr>` +
-        (open ? `<tr class="lot-row"><td colspan="${ncol}">${azDetail(r, date)}</td></tr>` : "");
+        (open ? `<tr class="lot-row"><td colspan="${ncol}">${aboutBar(r.t)}${azDetail(r, date)}</td></tr>` : "");
     }).join("") : `<tr><td colspan="${ncol}" class="empty">${beat && az.run ? `No stock beat ${esc(B)} in ${az.run} back-to-back ${per} periods.` : "Nothing to score."}</td></tr>`) + "</tbody>";
+  wireAbout($("az-tbl"));
   $("az-tbl").querySelectorAll("th[data-sort]").forEach((h) => h.addEventListener("click", () => {
     const k = h.dataset.sort; az.sort = az.sort[0] === k ? [k, -az.sort[1]] : [k, k === "t" || k === "pos" ? 1 : -1]; drawAnalyzer();
   }));
@@ -1108,6 +1140,69 @@ function azDetail(r, date) {
   return `<div class="az-detail">` + FACTORS.map((fa) => `<div><h4>${fa.label} ${r.f[fa.key] == null ? "–" : Math.round(r.f[fa.key])}</h4>` +
     METRICS.filter(([, fk]) => fk === fa.key).map(([mk, , lbl, fmt]) => `<div class="m"><span>${lbl}</span><span>${r.m[mk] == null ? "no data" : `${fmt(r.m[mk])} · ${Math.round(r.p[mk])}`}</span></div>`).join("") + `</div>`).join("") +
     `<div><h4>Data used</h4><div class="m"><span>Rank by market value</span><span>#${r.rank} at the last quarter start</span></div><div class="m"><span>${esc(fy)}</span><span></span></div></div></div>`;
+}
+
+/* ---------- "About" buttons: ask an AI chat about a company ----------
+   Builds a prompt (what the company is, products, competitors, pros and cons) with what Kompass
+   knows about the stock, and opens it in Claude (claude.ai) in a new tab, or copies it. Nothing is
+   sent anywhere from this page, and it costs nothing beyond the viewer's own chat plan. */
+const aboutBtn = (t) => `<button type="button" class="about-btn" data-about="${esc(t)}" title="Ask Claude what the company does, its products, competitors, and pros and cons">About ${esc(t)}</button>`;
+const aboutBar = (t) => DATA.companies[t] ? `<div class="about-bar">${aboutBtn(t)}<span>What the company does, its products, competitors, and pros and cons (opens in Claude)</span></div>` : "";
+function wireAbout(root) {
+  root.querySelectorAll("[data-about]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); openAbout(b.dataset.about); }));
+}
+// what Kompass knows about the stock, so the answer can use it
+function aboutFacts(t) {
+  const P = DATA.monthly?.prices[t], i = DATA.monthly ? DATA.monthly.dates.length - 1 : -1, lines = [];
+  lines.push(`- Sector: ${sector(t)}`);
+  for (const x of Object.values(DATA.universes)) {
+    const md = x.modes.quarter || x.modes.year, h = md?.history[t];
+    const last = h && h.filter((r) => r[1] != null).pop();
+    if (last) lines.push(`- ${x.label}: rank ${last[1]} by market value, about $${last[2] >= 1 ? Math.round(last[2]) + "B" : Math.round(last[2] * 1000) + "M"} (${md.dates[last[0]]})`);
+  }
+  for (const [n, l] of [[12, "1 year"], [36, "3 years"]]) {
+    const b = beatBench(t, i, n, "SPY");
+    if (b) lines.push(`- Total return over the last ${l}: ${pct(b.stock)} (S&P 500 / SPY: ${pct(b.spy)})`);
+  }
+  const f = (DATA.fund || {})[t], fy = f && f[f.length - 1];
+  const bn = (v, d) => v == null ? "unknown" : `${v < 0 ? "−" : ""}$${(Math.abs(v) / 1000).toFixed(d)}B`;
+  if (fy) lines.push(`- Latest fiscal year (ending ${fy[0]}, from SEC filings): revenue ${bn(fy[1], 1)}, net income ${bn(fy[2], 2)}`);
+  return lines.join("\n");
+}
+function aboutPrompt(t) {
+  const today = DATA.monthly ? DATA.monthly.dates[DATA.monthly.dates.length - 1] : "";
+  return `I'm researching ${name(t)} (ticker ${t}) as a possible investment. Please search the web for current information and answer these, briefly:
+
+1. What is the company? What it does, how it makes money, where it operates, how big it is.
+2. What are its products? The main products or services, and which matter most to revenue.
+3. Who are its competitors? The main ones (with tickers where listed) and how it compares with each.
+4. Pros and cons of investing in it now: 3-5 specific points on each side (valuation, growth, margins, debt, competition, risks).
+
+Be balanced and say when something is uncertain. Don't tell me to buy or sell.
+
+What my screening tool shows (data as of ${today}):
+${aboutFacts(t)}`;
+}
+function openAbout(t) {
+  const dlg = $("about-dlg");
+  $("about-title").textContent = name(t); $("about-tk").textContent = t;
+  const ta = $("about-prompt");
+  ta.value = aboutPrompt(t); $("about-msg").textContent = "";
+  if (!dlg.open) dlg.showModal();
+  ta.setSelectionRange(0, 0); ta.scrollTop = 0; $("about-open").focus();
+}
+function initAbout() {
+  const msg = (m) => { $("about-msg").textContent = m; };
+  $("about-open").addEventListener("click", () => {
+    window.open("https://claude.ai/new?q=" + encodeURIComponent($("about-prompt").value), "_blank", "noopener");
+    msg("Opened in a new tab. If the question isn't filled in there, use Copy prompt and paste it.");
+  });
+  $("about-copy").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText($("about-prompt").value); msg("Copied. Paste it into any AI chat."); }
+    catch { $("about-prompt").select(); msg("Press Cmd+C (Ctrl+C) to copy the selected text."); }
+  });
+  $("about-close").addEventListener("click", () => $("about-dlg").close());
+  $("about-dlg").addEventListener("click", (e) => { if (e.target === $("about-dlg")) $("about-dlg").close(); });
 }
 
 /* ---------- strategy simulator ---------- */
@@ -1237,7 +1332,7 @@ const describeAll = (s) => {
   return `${base}; sell when ${rules.map((r) => SELL_RULES[r.k].text(r)).join(" or ")}, money ${dest}`;
 };
 const SIM_COLORS = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)", "var(--s5)", "var(--s6)"];
-const sim = { start: null, strategies: [], hold: 0, nextColor: 0, log: false };
+const sim = { start: null, strategies: [], hold: 0, nextColor: 0, scale: "lin" };
 function addStrategy(type, params = {}) {
   sim.strategies.push({ type, amount: 100, freq: "month", sells: [], dest: "reinvest", fill: [], ...SIM_TYPES[type].defaults, ...params, color: SIM_COLORS[sim.nextColor++ % SIM_COLORS.length] });
 }
@@ -1533,11 +1628,21 @@ function drawSimChart(results) {
   const n = results[0].series.length, idx = results[0].series.map((p) => p.i);
   const ts = idx.map((i) => Date.parse(dates[i]));
   const x = (k) => m.l + ((ts[k] - ts[0]) / (ts[n - 1] - ts[0] || 1)) * (W - m.l - m.r);
-  const all = results.flatMap((r) => r.series.flatMap((p) => [p.value, p.invested]));
+  const isPct = sim.scale === "pct";
+  // in % mode each point is the total return so far: value / money invested to date - 1
+  const valOf = (p) => isPct ? (p.invested > 0 ? p.value / p.invested - 1 : 0) : p.value;
+  $("simchart-title").textContent = isPct ? "Return on money invested" : "Portfolio value";
+  const all = isPct ? results.flatMap((r) => r.series.map(valOf)) : results.flatMap((r) => r.series.flatMap((p) => [p.value, p.invested]));
   const max = Math.max(...all);
-  const fmtAx = (v) => v >= 1e6 ? `$${+(v / 1e6).toPrecision(3)}M` : v >= 1e3 ? `$${+(v / 1e3).toPrecision(3)}K` : `$${+v.toPrecision(3)}`;
+  const fmtAx = isPct ? (v) => `${v > 0 ? "+" : ""}${Math.round(v * 100)}%`
+    : (v) => v >= 1e6 ? `$${+(v / 1e6).toPrecision(3)}M` : v >= 1e3 ? `$${+(v / 1e3).toPrecision(3)}K` : `$${+v.toPrecision(3)}`;
   let y, ticks;
-  if (sim.log) {
+  if (isPct) {
+    const min = Math.min(0, ...all), step = niceStep(Math.max(0.1, max - min) / 5);
+    const yBot = Math.floor(min / step) * step, yTop = Math.max(step, Math.ceil(max / step) * step);
+    y = (v) => m.t + (1 - (v - yBot) / (yTop - yBot)) * (H - m.t - m.b);
+    ticks = []; for (let v = yBot; v <= yTop + step / 2; v += step) ticks.push(Math.round(v / step) * step);
+  } else if (sim.scale === "log") {
     // log scale: equal distances are equal percentage changes; ticks at 1, 2 and 5 of each power of ten
     const min = Math.max(1, Math.min(...all.filter((v) => v > 0)));
     const lo = Math.floor(Math.log10(min)), hi = Math.ceil(Math.log10(max));
@@ -1551,7 +1656,8 @@ function drawSimChart(results) {
     ticks = []; for (let v = 0; v <= yTop; v += step) ticks.push(v);
   }
   ticks.forEach((v, k) => {
-    el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: k ? "var(--grid)" : "var(--axis)" }, svg);
+    const base = isPct ? Math.abs(v) < 1e-9 : !k;   // the 0% line, or the bottom line
+    el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: base ? "var(--axis)" : "var(--grid)" }, svg);
     el("text", { x: m.l - 8, y: y(v) + 4, "text-anchor": "end" }, svg).textContent = fmtAx(v);
   });
   // one label per year at its first month, skipping any that would crowd the previous label
@@ -1564,27 +1670,28 @@ function drawSimChart(results) {
   // invested: one neutral line when every strategy invests the same, otherwise one faint line each
   const sameAmt = results.every((r) => r.invested === results[0].invested);
   const path = (vals) => vals.map((v, k) => `${k ? "L" : "M"}${x(k).toFixed(1)},${y(v).toFixed(1)}`).join("");
-  if (sameAmt) el("path", { d: path(results[0].series.map((p) => p.invested)), fill: "none", stroke: "var(--ink-2)", "stroke-width": 1.5 }, svg);
+  if (isPct) { /* the 0% line is the break-even reference */ }
+  else if (sameAmt) el("path", { d: path(results[0].series.map((p) => p.invested)), fill: "none", stroke: "var(--ink-2)", "stroke-width": 1.5 }, svg);
   else for (const r of results) el("path", { d: path(r.series.map((p) => p.invested)), fill: "none", stroke: r.s.color, "stroke-width": 1, opacity: 0.45 }, svg);
   const ends = [];
   for (const r of results) {
-    el("path", { d: path(r.series.map((p) => p.value)), fill: "none", stroke: r.s.color, "stroke-width": 2, "stroke-linejoin": "round" }, svg);
-    const v = r.series[n - 1].value;
+    el("path", { d: path(r.series.map(valOf)), fill: "none", stroke: r.s.color, "stroke-width": 2, "stroke-linejoin": "round" }, svg);
+    const v = valOf(r.series[n - 1]);
     el("circle", { cx: x(n - 1), cy: y(v), r: 4, fill: r.s.color, stroke: "var(--surface)", "stroke-width": 2 }, svg);
-    ends.push({ want: y(v), text: money(v) });
+    ends.push({ want: y(v), text: isPct ? pct(v) : money(v) });
   }
   ends.sort((a, b) => a.want - b.want);
   let lastY = -Infinity;
   for (const e of ends) { const at = Math.max(e.want, lastY + 13); lastY = at; el("text", { x: x(n - 1) + 9, y: at + 4, class: "lbl" }, svg).textContent = e.text; }
   $("sim-legend").innerHTML = results.map((r) => `<span><i style="background:${r.s.color}"></i>${esc(describeAll(r.s))}</span>`).join("") +
-    `<span><i style="background:var(--ink-2)"></i>Total invested</span>`;
+    (isPct ? "" : `<span><i style="background:var(--ink-2)"></i>Total invested</span>`);
   const cross = el("line", { y1: m.t, y2: H - m.b, stroke: "var(--axis)", visibility: "hidden" }, svg);
   const hit = el("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: "transparent" }, svg);
   hit.addEventListener("mousemove", (e) => {
     const rc = svg.getBoundingClientRect(), mx = ((e.clientX - rc.left) / rc.width) * W;
     let k = 0; for (let j = 0; j < n; j++) if (Math.abs(x(j) - mx) < Math.abs(x(k) - mx)) k = j;
     cross.setAttribute("x1", x(k)); cross.setAttribute("x2", x(k)); cross.setAttribute("visibility", "visible");
-    showTip(e, `<b>${dates[idx[k]]}</b>` + results.map((r) => `<div class="row"><span><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${r.s.color};margin-right:6px"></i>Value</span><span>${money(r.series[k].value)}</span></div>`).join("") +
+    showTip(e, `<b>${dates[idx[k]]}</b>` + results.map((r) => `<div class="row"><span><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${r.s.color};margin-right:6px"></i>Value</span><span>${money(r.series[k].value)} (${pct(r.series[k].invested > 0 ? r.series[k].value / r.series[k].invested - 1 : 0)})</span></div>`).join("") +
       `<div class="row"><span>Invested</span><span>${sameAmt ? money(results[0].series[k].invested) : "varies"}</span></div>`);
   });
   hit.addEventListener("mouseleave", () => { hideTip(); cross.setAttribute("visibility", "hidden"); });
@@ -1615,10 +1722,11 @@ function drawHoldings(results) {
         <td><span class="caret" aria-hidden="true">${isOpen ? "▼" : "▶"}</span><span class="co">${esc(DATA.companies[h.t] ? name(h.t) : h.t)}</span><span class="tk">${esc(h.t)}</span></td>
         <td class="n">${h.buys}</td><td class="n">${money(h.cost)}</td>${hasSold ? `<td class="n">${h.got ? money(h.got) : "–"}</td>` : ""}<td class="n">${h.held ? money(h.value) : "–"}</td>
         <td class="n ${back >= h.cost ? "up" : "down"}">${pct(back / h.cost - 1)}</td>
-        <td>${h.held ? "" : '<span class="pill">sold</span>'}${h.stale ? `<span class="flag" title="Yahoo has no price after this date (acquired or delisted); valued at the last known price">prices end ${h.stale}</span>` : ""}</td></tr>` +
-        (isOpen ? `<tr class="lot-row"><td colspan="${ncol}">${lotTable(h)}</td></tr>` : "");
+        <td style="white-space:nowrap">${h.held ? "" : '<span class="pill">sold</span>'}${h.stale ? `<span class="flag" title="Yahoo has no price after this date (acquired or delisted); valued at the last known price">prices end ${h.stale}</span>` : ""}</td></tr>` +
+        (isOpen ? `<tr class="lot-row"><td colspan="${ncol}">${aboutBar(h.t)}${lotTable(h)}</td></tr>` : "");
     }).join("") : `<tr><td colspan="${ncol}" class="empty">Nothing bought yet.</td></tr>`) +
     (r.cash ? `<tr><td>Cash (buys with nothing to buy${hasSold ? ", or sale money" : ""})</td><td></td><td class="n">${money(r.cash)}</td>${hasSold ? "<td></td>" : ""}<td class="n">${money(r.cash)}</td><td class="n">0%</td><td></td></tr>` : "") + "</tbody>";
+  wireAbout($("hold-tbl"));
   $("hold-tbl").querySelectorAll("tr.hold-row").forEach((tr) => {
     const toggle = () => { const t = tr.dataset.t; open.has(t) ? open.delete(t) : open.add(t); drawHoldings(results); };
     tr.addEventListener("click", toggle);
@@ -1643,11 +1751,12 @@ function initSim() {
   $("sim-start").addEventListener("change", (e) => { sim.start = +e.target.value; runSim(); });
   $("sim-add").addEventListener("click", () => { addStrategy("climbers", { rule: "top", n: 5 }); drawStrategies(); runSim(); });
   $("hold-pick").addEventListener("change", (e) => { sim.hold = +e.target.value; runSim(); });
-  const setScale = (log) => {
-    sim.log = log; $("scale-lin").setAttribute("aria-pressed", !log); $("scale-log").setAttribute("aria-pressed", log); runSim();
+  const setScale = (sc) => {
+    sim.scale = sc;
+    for (const k of ["lin", "log", "pct"]) $(`scale-${k}`).setAttribute("aria-pressed", sc === k);
+    runSim();
   };
-  $("scale-lin").addEventListener("click", () => setScale(false));
-  $("scale-log").addEventListener("click", () => setScale(true));
+  for (const k of ["lin", "log", "pct"]) $(`scale-${k}`).addEventListener("click", () => setScale(k));
   addStrategy("fixed", { ticker: "SPY" });
   addStrategy("climbers", { source: "quarter", rule: "top", n: 1 });
   drawStrategies();
