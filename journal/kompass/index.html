@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Kompass · Behnam Maneshgar</title>
-<!-- source-sha256: 2fe57f1aa0e4d8070325d98ca59d3579039a036a134e2f52ce4ac0d8272c9707 -->
-<!-- source-commit: 66adbb517507a000d9f9855c538e04516d781c8a -->
+<!-- source-sha256: b67e6899a655870301ebcc3c7874ee97214ca048356777dc4528d26d842af26b -->
+<!-- source-commit: 24a210bf8d377314b29b4480e52ff208a9a98d8f -->
 <link rel="canonical" href="https://maneshgar.com/journal/kompass/">
 <meta name="description" content="Decision support for stock picking: S&amp;P 500 and Russell 3000 companies ranked by market value, scored and backtested.">
 <meta property="og:type" content="website">
@@ -1229,7 +1229,7 @@ const SIM_TYPES = {
   },
   climbers: {
     label: "Climbers",
-    defaults: { uni: "sp500", grp: "", source: "quarter", rule: "top", n: 1, x: 30, minRun: 1, sector: "" },
+    defaults: { uni: "sp500", grp: "", source: "quarter", rule: "top", n: 1, x: 30, minRun: 1, sector: "", cap: 0 },
     fields: [
       { key: "uni", label: "Index", type: "select", options: Object.entries(DATA.universes).map(([u, x]) => [u, x.label]), show: () => Object.keys(DATA.universes).length > 1 },
       { key: "grp", label: "Group", type: "select", options: [["", "1000 + 2000"], ["1000", "Russell 1000"], ["2000", "Russell 2000"]], show: (s) => s.uni === "russell3000" },
@@ -1238,6 +1238,7 @@ const SIM_TYPES = {
       { key: "n", label: "N (how many)", type: "number", min: 1, max: 100, show: (s) => s.rule !== "margin" },
       { key: "x", label: (s) => s.rule === "steady" ? "Periods in a row" : "X (places)", type: "number", min: (s) => s.rule === "steady" ? 1 : 0, max: 400, show: (s) => s.rule !== "top" },
       { key: "minRun", label: "In a row (at least)", type: "number", min: 1, max: 40, show: (s) => s.rule !== "steady" },
+      { key: "cap", label: "At most (0 = all)", type: "number", min: 0, max: 200, show: (s) => s.rule === "margin", title: "If more companies qualify, buy only this many, biggest climbs first. 0 buys every one." },
       { key: "sector", label: "Sector", type: "select", options: () => [["", "All sectors"], ...[...new Set(Object.keys(DATA.companies).map(sector))].filter((x) => x !== "Unknown").sort().map((x) => [x, x])] },
     ],
     picks: (s, date) => climberPicks(s, date),
@@ -1254,7 +1255,7 @@ const SIM_TYPES = {
     describe: (s) => {
       const per = s.source === "quarter" ? "quarter" : "year";
       const run = s.rule !== "steady" && s.minRun > 1 ? `, ${s.minRun} ${per}s in a row` : "";
-      const what = s.rule === "top" ? `top ${s.n} climber${s.n > 1 ? "s" : ""}${run}` : s.rule === "margin" ? (s.x > 0 ? `climbers of ${s.x}+ places${run}` : `companies that held or improved their rank${run}`)
+      const what = s.rule === "top" ? `top ${s.n} climber${s.n > 1 ? "s" : ""}${run}` : s.rule === "margin" ? (s.x > 0 ? `climbers of ${s.x}+ places${run}` : `companies that held or improved their rank${run}`) + (s.cap > 0 ? ` (at most ${s.cap}, biggest climbs first)` : "")
         : `top ${s.n} consistent climbers (${s.x} ${per}s in a row)`;
       const where = s.uni === "russell3000" ? ` (${s.grp ? `Russell ${s.grp}` : "Russell 3000"})` : s.uni === "allus" ? " (All US & Canada)" : "";
       return `$${s.amount}/${every(s)} split across the last completed ${per}'s ${what}${s.sector ? `, ${s.sector}` : ""}${where}`;
@@ -1406,7 +1407,7 @@ function climberPicks(s, date) {
     .map(([t, st, e]) => [t, st - e]);
   return s.rule === "top"
     ? rows.filter(([, g]) => g > 0).sort((a, b) => b[1] - a[1]).slice(0, s.n).map(([t]) => t)
-    : rows.filter(([, g]) => g >= s.x).map(([t]) => t);
+    : rows.filter(([, g]) => g >= s.x).sort((a, b) => b[1] - a[1]).slice(0, s.cap > 0 ? s.cap : undefined).map(([t]) => t);
 }
 
 // Forward-filled monthly prices, so a holding keeps its last known value if its data stops.
@@ -1566,7 +1567,7 @@ function drawStrategies() {
       const input = f.type === "select"
         ? `<select id="${id}" data-k="${f.key}">${(typeof f.options === "function" ? f.options(s) : f.options).map(([v, l]) => `<option value="${esc(v)}"${(s[f.key] ?? "") === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`
         : `<input id="${id}" data-k="${f.key}" type="${f.type}" value="${esc(s[f.key] ?? "")}"${f.min != null ? ` min="${typeof f.min === "function" ? f.min(s) : f.min}"` : ""}${f.max != null ? ` max="${f.max}"` : ""}>`;
-      return `<label class="field"><span>${label}</span>${input}</label>`;
+      return `<label class="field"${f.title ? ` title="${esc(f.title)}"` : ""}><span>${label}</span>${input}</label>`;
     }).join("");
     card.innerHTML = `<span class="swatch" style="background:${s.color}"></span>
       <label class="field"><span>Strategy</span><select id="sf-${k}-type" data-k="type">${Object.entries(SIM_TYPES).map(([v, t]) => `<option value="${v}"${s.type === v ? " selected" : ""}>${t.label}</option>`).join("")}</select></label>
