@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Kompass · Behnam Maneshgar</title>
-<!-- source-sha256: 9295aa5a0f01bcaf36aad59bc66109ce744d3cf2bffcbfe1b9d4cc67f2714a63 -->
-<!-- source-commit: 0d64dfb4d5d71a5ad2487d60ffd4a92b85070c8a -->
+<!-- source-sha256: 582087915293dd6478b7cfc0a9473180c5d30d9d75a1e12b0a126c4d62ddb6e6 -->
+<!-- source-commit: 7fa9444d8b50330bee4ed1663dcb407188cb1f3c -->
 <link rel="canonical" href="https://maneshgar.com/journal/kompass/">
 <meta name="description" content="Decision support for stock picking: S&amp;P 500 and Russell 3000 companies ranked by market value, scored and backtested.">
 <meta property="og:type" content="website">
@@ -345,6 +345,7 @@ details ul { margin: 8px 0 0; padding-left: 18px; color: var(--ink-2); max-heigh
     <label class="field" id="top-field" hidden><span>Show top</span><input id="top" type="number" min="1" max="200" step="5"></label>
     <label class="field" id="minrun-field" title="Also require the company to have held or improved its rank in each of the periods just before this one. 1 = only this period counts."><span id="minrun-label">Years in a row (at least)</span><input id="minrun" type="number" min="1" max="40" step="1" value="1"></label>
     <label class="field" id="sector-field"><span>Sector</span><select id="sector"><option value="">All sectors</option></select></label>
+    <div class="field" id="tosim-field"><span>&nbsp;</span><button class="btn primary" id="to-sim" type="button" title="Add a simulator strategy that buys these climbers every period, starting as far back as the data allows (up to 10 years), next to buying SPY">Test in simulator</button></div>
   </section>
 
   <section class="panel" id="ov-panel" aria-labelledby="ov-title">
@@ -1226,14 +1227,16 @@ const SIM_TYPES = {
   },
   climbers: {
     label: "Climbers",
-    defaults: { uni: "sp500", grp: "", source: "quarter", rule: "top", n: 1, x: 30 },
+    defaults: { uni: "sp500", grp: "", source: "quarter", rule: "top", n: 1, x: 30, minRun: 1, sector: "" },
     fields: [
       { key: "uni", label: "Index", type: "select", options: Object.entries(DATA.universes).map(([u, x]) => [u, x.label]), show: () => Object.keys(DATA.universes).length > 1 },
       { key: "grp", label: "Group", type: "select", options: [["", "1000 + 2000"], ["1000", "Russell 1000"], ["2000", "Russell 2000"]], show: (s) => s.uni === "russell3000" },
       { key: "source", label: "From each", type: "select", options: [["quarter", "Quarter"], ["year", "Year"]] },
       { key: "rule", label: "Pick", type: "select", options: [["top", "Top N climbers"], ["margin", "Climbed ≥ X places"], ["steady", "Consistent climbers"]] },
       { key: "n", label: "N (how many)", type: "number", min: 1, max: 100, show: (s) => s.rule !== "margin" },
-      { key: "x", label: (s) => s.rule === "steady" ? "Periods in a row" : "X (places)", type: "number", min: 1, max: 400, show: (s) => s.rule !== "top" },
+      { key: "x", label: (s) => s.rule === "steady" ? "Periods in a row" : "X (places)", type: "number", min: (s) => s.rule === "steady" ? 1 : 0, max: 400, show: (s) => s.rule !== "top" },
+      { key: "minRun", label: "In a row (at least)", type: "number", min: 1, max: 40, show: (s) => s.rule !== "steady" },
+      { key: "sector", label: "Sector", type: "select", options: () => [["", "All sectors"], ...[...new Set(Object.keys(DATA.companies).map(sector))].filter((x) => x !== "Unknown").sort().map((x) => [x, x])] },
     ],
     picks: (s, date) => climberPicks(s, date),
     reason: (s, date, t) => {
@@ -1248,10 +1251,11 @@ const SIM_TYPES = {
     },
     describe: (s) => {
       const per = s.source === "quarter" ? "quarter" : "year";
-      const what = s.rule === "top" ? `top ${s.n} climber${s.n > 1 ? "s" : ""}` : s.rule === "margin" ? `climbers of ${s.x}+ places`
+      const run = s.rule !== "steady" && s.minRun > 1 ? `, ${s.minRun} ${per}s in a row` : "";
+      const what = s.rule === "top" ? `top ${s.n} climber${s.n > 1 ? "s" : ""}${run}` : s.rule === "margin" ? (s.x > 0 ? `climbers of ${s.x}+ places${run}` : `companies that held or improved their rank${run}`)
         : `top ${s.n} consistent climbers (${s.x} ${per}s in a row)`;
-      const where = s.uni === "russell3000" ? ` (${s.grp ? `Russell ${s.grp}` : "Russell 3000"})` : "";
-      return `$${s.amount}/${every(s)} split across the last completed ${per}'s ${what}${where}`;
+      const where = s.uni === "russell3000" ? ` (${s.grp ? `Russell ${s.grp}` : "Russell 3000"})` : s.uni === "allus" ? " (All US & Canada)" : "";
+      return `$${s.amount}/${every(s)} split across the last completed ${per}'s ${what}${s.sector ? `, ${s.sector}` : ""}${where}`;
     },
   },
 };
@@ -1389,11 +1393,14 @@ function climberPicks(s, date) {
   if (!md) return [];
   const i = lastClosedPeriod(md, date);
   if (i < 0) return [];
+  const inSector = (t) => !s.sector || sector(t) === s.sector;
   if (s.rule === "steady") {
-    return [...streakRuns(s, s.x)[i]].filter(([, r]) => r.k >= s.x)
+    return [...streakRuns(s, s.x)[i]].filter(([t, r]) => r.k >= s.x && inSector(t))
       .map(([t, r]) => [t, r.from[0] - r.to]).sort((a, b) => b[1] - a[1]).slice(0, s.n).map(([t]) => t);
   }
-  const rows = md.periods[i].rows.filter((r) => !s.grp || r[7] === s.grp).map(([t, st, e]) => [t, st - e]);
+  const runs = (s.minRun || 1) > 1 ? streakRuns(s, 1)[i] : null;
+  const rows = md.periods[i].rows.filter((r) => (!s.grp || r[7] === s.grp) && inSector(r[0]) && (!runs || (runs.get(r[0])?.k || 0) >= s.minRun))
+    .map(([t, st, e]) => [t, st - e]);
   return s.rule === "top"
     ? rows.filter(([, g]) => g > 0).sort((a, b) => b[1] - a[1]).slice(0, s.n).map(([t]) => t)
     : rows.filter(([, g]) => g >= s.x).map(([t]) => t);
@@ -1554,8 +1561,8 @@ function drawStrategies() {
     const fieldHtml = type.fields.filter((f) => !f.show || f.show(s)).map((f) => {
       const id = `sf-${k}-${f.key}`, label = typeof f.label === "function" ? f.label(s) : f.label;
       const input = f.type === "select"
-        ? `<select id="${id}" data-k="${f.key}">${f.options.map(([v, l]) => `<option value="${v}"${s[f.key] === v ? " selected" : ""}>${l}</option>`).join("")}</select>`
-        : `<input id="${id}" data-k="${f.key}" type="${f.type}" value="${esc(s[f.key])}"${f.min != null ? ` min="${f.min}"` : ""}${f.max != null ? ` max="${f.max}"` : ""}>`;
+        ? `<select id="${id}" data-k="${f.key}">${(typeof f.options === "function" ? f.options(s) : f.options).map(([v, l]) => `<option value="${esc(v)}"${(s[f.key] ?? "") === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`
+        : `<input id="${id}" data-k="${f.key}" type="${f.type}" value="${esc(s[f.key] ?? "")}"${f.min != null ? ` min="${typeof f.min === "function" ? f.min(s) : f.min}"` : ""}${f.max != null ? ` max="${f.max}"` : ""}>`;
       return `<label class="field"><span>${label}</span>${input}</label>`;
     }).join("");
     card.innerHTML = `<span class="swatch" style="background:${s.color}"></span>
@@ -1586,7 +1593,10 @@ function drawStrategies() {
       else if (key === "freq") s.freq = inp.value;
       else if (key === "uni" || key === "grp") { s[key] = inp.value; _azCache.clear(); if (key === "uni" && inp.value !== "russell3000") s.grp = ""; drawStrategies(); }
       else {
-        s[key] = inp.type === "number" ? Math.max(+inp.min || 1, parseInt(inp.value, 10) || 1) : inp.value.trim();
+        if (inp.type === "number") {
+          const mn = inp.min === "" ? 1 : +inp.min, v = parseInt(inp.value, 10);
+          s[key] = Math.min(inp.max === "" ? Infinity : +inp.max, Math.max(mn, isNaN(v) ? mn : v)); inp.value = s[key];
+        } else s[key] = inp.value.trim();
         if (type.fields.some((f) => f.show)) drawStrategies();
       }
       runSim();
@@ -1934,13 +1944,13 @@ function render() {
   }
   if (simOn) {
     $("climb-view").hidden = true;
-    for (const id of ["rule-field", "margin-field", "top-field", "minrun-field"]) $(id).hidden = true;
+    for (const id of ["rule-field", "margin-field", "top-field", "minrun-field", "tosim-field"]) $(id).hidden = true;
     runSim(); return;
   }
   $("period").value = state.idx;
   $("climb-view").hidden = false;
   $("rule-field").hidden = false; $("margin-field").hidden = state.rule !== "margin"; $("top-field").hidden = state.rule !== "top";
-  $("minrun-field").hidden = false; $("minrun").value = state.minRun;
+  $("minrun-field").hidden = false; $("minrun").value = state.minRun; $("tosim-field").hidden = !DATA.monthly;
   $("minrun-label").textContent = state.mode === "year" ? "Years in a row (at least)" : "Quarters in a row (at least)";
   const cands = rowsOf(period()).filter((r) => isClimber(r));
   if (!state.selected || !cands.some((r) => r.t === state.selected)) {
@@ -2025,6 +2035,28 @@ function restoreSettings() {
   if (btn && !$(btn).disabled) $(btn).click();
 }
 
+// Ticker Finder → simulator: the same filters as a Climbers strategy, from up to 10 years ago
+function testInSim() {
+  const per = state.mode;   // buy once per period, right after it closes
+  addStrategy("climbers", { uni: state.uni, grp: state.group, source: per, rule: state.rule, n: state.top, x: state.margin,
+    minRun: state.minRun, sector: state.sector, freq: per === "year" ? "year" : "quarter" });
+  const mine = sim.strategies.length - 1;
+  const freq = per === "year" ? "year" : "quarter";   // SPY bought on the same schedule, for a fair comparison
+  if (!sim.strategies.some((x) => x.type === "fixed" && x.ticker.toUpperCase() === "SPY" && (x.freq || "month") === freq && x.amount === 100)) addStrategy("fixed", { ticker: "SPY", freq });
+  // start: 10 years ago, or the first month after the index's first period closed (+ the run it needs)
+  const ds = DATA.monthly.dates, ps = DATA.universes[state.uni].modes[per].periods;
+  const firstEnd = ps[Math.min(ps.length - 1, Math.max(0, state.minRun - 1))].end;
+  const opts = [...$("sim-start").options].map((o) => +o.value);
+  const ok = opts.filter((i) => ds[i] > firstEnd);
+  const ten = opts.find((i, k) => $("sim-start").options[k].text.startsWith("10 years"));
+  sim.start = ten != null && ok.includes(ten) ? ten : (ok.length ? Math.min(...ok) : opts[0]);
+  $("sim-start").value = sim.start;
+  sim.hold = mine;
+  drawStrategies();
+  $("an-sim").click();
+  scrollTo({ top: $("sim-view").offsetTop - 12, behavior: "smooth" });
+}
+
 function init() {
   $("mode-year").disabled = !DATA.modes.year; $("mode-quarter").disabled = !DATA.modes.quarter;
   $("mode-year").addEventListener("click", () => setMode("year"));
@@ -2082,6 +2114,7 @@ function init() {
   const ps = mode().periods; state.idx = ps.length - 1;
   if (ps[state.idx].partial && ps.length > 1) state.idx--; // open on the latest complete period
   $("footer").textContent = `Vibe-coded tool: no human has verified its data, calculations or results. Generated ${DATA.generated}. Prices: Yahoo Finance (split-adjusted closes). Shares outstanding: SEC EDGAR filings. S&P 500 membership: github.com/fja05680/sp500. Russell 3000 membership: quarterly holdings of the iShares Russell 1000 and Russell 2000 ETFs filed with the SEC (Form N-PORT), so it is a close copy of the index, not the official list. Sectors are today's GICS classification (Russell-only companies: approximated from SEC industry codes). Companies later acquired or delisted are missing, so older periods rank fewer members.`;
+  $("to-sim").addEventListener("click", testInSim);
   $("reset-settings").addEventListener("click", () => { try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ } restoring = true; location.reload(); });
   restoreSettings();
   render();
