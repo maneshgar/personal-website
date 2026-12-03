@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Kompass · Behnam Maneshgar</title>
-<!-- source-sha256: 3207242234b26e0e5b954db2a6d91f6d32ad890d13ef192e105600005d97e75f -->
-<!-- source-commit: 195ff1f0ea4e1a600885b06ea2f5e6255a516932 -->
+<!-- source-sha256: 2fe57f1aa0e4d8070325d98ca59d3579039a036a134e2f52ce4ac0d8272c9707 -->
+<!-- source-commit: 66adbb517507a000d9f9855c538e04516d781c8a -->
 <link rel="canonical" href="https://maneshgar.com/journal/kompass/">
 <meta name="description" content="Decision support for stock picking: S&amp;P 500 and Russell 3000 companies ranked by market value, scored and backtested.">
 <meta property="og:type" content="website">
@@ -1828,7 +1828,12 @@ function drawHoldings(results) {
   sim.hold = Math.min(sim.hold, results.length - 1); pick.value = sim.hold;
   const r = results[sim.hold];
   if (!r || r.error) { $("hold-tbl").innerHTML = ""; return; }
-  const rows = r.holdings, open = sim.open || (sim.open = new Set());
+  const open = sim.open || (sim.open = new Set());
+  // sortable columns: click a title to sort, again to flip
+  const HCOLS = { co: (h) => name(h.t).toLowerCase(), buys: (h) => h.buys, cost: (h) => h.cost, got: (h) => h.got || 0,
+    value: (h) => (h.held ? h.value : -1), ret: (h) => (h.value + h.got) / h.cost - 1 };
+  const [hk, hd] = sim.hsort || (sim.hsort = ["value", -1]);
+  const rows = r.holdings.slice().sort((a, b) => { const va = HCOLS[hk](a), vb = HCOLS[hk](b); return (va > vb ? 1 : va < vb ? -1 : 0) * hd; });
   const hasWhy = rows.some((h) => h.lots.some((l) => l.why)), hasSold = rows.some((h) => h.lots.some((l) => l.sold));
   const nHeld = rows.filter((h) => h.held).length;
   $("hold-title").textContent = hasSold ? `Holdings (${nHeld} held, ${rows.length - nHeld} sold)` : `Holdings (${rows.length})`;
@@ -1840,7 +1845,8 @@ function drawHoldings(results) {
       <td class="n">${money(l.value)}</td>
       <td class="n ${l.value >= l.amt ? "up" : "down"}">${pct(l.value / l.amt - 1)}</td></tr>`).join("") + "</tbody></table>";
   const ncol = hasSold ? 7 : 6;
-  $("hold-tbl").innerHTML = `<thead><tr><th>Company</th><th class="n">Times bought</th><th class="n">Cost</th>${hasSold ? '<th class="n">Sold for</th>' : ""}<th class="n">Value now</th><th class="n">Return</th><th></th></tr></thead><tbody>` +
+  const hth = (k, label, cls = "n") => `<th class="${cls}" aria-sort="${k === hk ? (hd > 0 ? "ascending" : "descending") : "none"}"><button type="button" data-hk="${k}">${label}${k === hk ? (hd > 0 ? " ↑" : " ↓") : ""}</button></th>`;
+  $("hold-tbl").innerHTML = `<thead><tr>${hth("co", "Company", "")}${hth("buys", "Times bought")}${hth("cost", "Cost")}${hasSold ? hth("got", "Sold for") : ""}${hth("value", "Value now")}${hth("ret", "Return")}<th></th></tr></thead><tbody>` +
     (rows.length ? rows.map((h) => {
       const isOpen = open.has(h.t), back = h.value + h.got;
       return `<tr class="hold-row${h.held ? "" : " sold"}" data-t="${esc(h.t)}" tabindex="0" aria-expanded="${isOpen}">
@@ -1852,6 +1858,11 @@ function drawHoldings(results) {
     }).join("") : `<tr><td colspan="${ncol}" class="empty">Nothing bought yet.</td></tr>`) +
     (r.cash ? `<tr><td>Cash (buys with nothing to buy${hasSold ? ", or sale money" : ""})</td><td></td><td class="n">${money(r.cash)}</td>${hasSold ? "<td></td>" : ""}<td class="n">${money(r.cash)}</td><td class="n">0%</td><td></td></tr>` : "") + "</tbody>";
   wireAbout($("hold-tbl"));
+  $("hold-tbl").querySelectorAll("th button[data-hk]").forEach((b) => b.addEventListener("click", () => {
+    const k = b.dataset.hk;
+    sim.hsort = [k, sim.hsort[0] === k ? -sim.hsort[1] : (k === "co" ? 1 : -1)];
+    drawHoldings(results);
+  }));
   $("hold-tbl").querySelectorAll("tr.hold-row").forEach((tr) => {
     const toggle = () => { const t = tr.dataset.t; open.has(t) ? open.delete(t) : open.add(t); drawHoldings(results); };
     tr.addEventListener("click", toggle);
